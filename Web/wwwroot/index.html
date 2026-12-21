@@ -46,6 +46,20 @@ body:has(#decision[open]){overflow:hidden}
 #directory .visit em.paused{color:#904710;background:#fff0ce}
 select{max-width:100%}
 body:has(#profile[open]){overflow:hidden}
+#slotDialog{width:min(446px,calc(100% - 28px));max-height:92dvh;border:none;border-radius:22px;padding:clamp(20px,5vw,28px);color:#14364a;box-shadow:0 22px 75px #06243742}
+#slotDialog::backdrop{background:#0a22317a;backdrop-filter:blur(4px)}
+#slotDialog h2{margin:0;font-size:25px}
+#slotDialog label{display:block;font-weight:600;font-size:15px;flex:1 1 145px;min-width:0}
+#slotDialog input,#slotDialog select{width:100%;min-width:0;margin:6px 0 14px;font-weight:400}
+#slotDialog p{font-size:14px;color:#526979;margin:8px 0 20px}
+#slotDialog #slotError{color:#ae2835}
+#slotClose{border:0;padding:3px 10px;font-size:24px}
+#slotDialog .row{gap:10px}
+#slotDialog .row:last-child button{flex:1}
+#addSlot{margin-bottom:10px}
+#grid button[data-state=closed]:enabled{background:#f1f4f7;color:#43566a;border-style:dashed}
+#grid button[data-state=closed]:enabled:hover{background:#e0eaef}
+body:has(#slotDialog[open]){overflow:hidden}
 </style>
 <header><b>✚ &nbsp; Termini</b><button id="out" hidden>Dil</button></header>
 <main><div role="status" id="msg"></div>
@@ -54,9 +68,18 @@ body:has(#profile[open]){overflow:hidden}
 <div class="row"><button class="primary" value="login">Kyçu</button><button value="register">Krijo llogari</button></div></form></section>
 <div id="panel" hidden><section id="summary" hidden><h2>Pasqyra e orareve të ardhshme</h2><div id="metrics"></div><div id="pending"></div></section><section id="directory" hidden>
 <div class="row"><h2>Mjekët e klinikës</h2><button class="primary" id="addDoctor">+ Shto mjek</button></div>
-<div id="doctorRows"></div></section><section id="mine"></section><section><small id="who"></small><h1 id="title"></h1>
+<div id="doctorRows"></div></section><section id="mine"></section><section><small id="who"></small><div class="row"><h1 id="title"></h1><button id="addSlot" class="primary" hidden>+ Shto orar</button></div>
 <div class="row"><select id="doctor" aria-label="Mjeku"></select><select id="day" aria-label="Data"></select><button id="refresh">Rifresko</button></div><p id="hint"></p><div id="grid"></div></section><section><h2>Historiku i fundit</h2><div id="history"></div></section></div>
 <footer>Prototip universitar · Përdor vetëm të dhëna fiktive</footer></main>
+<dialog id="slotDialog" aria-labelledby="slotTitle">
+<form id="slotForm">
+<div class="row"><h2 id="slotTitle">Shto orar të ri</h2><button id="slotClose" type="button" aria-label="Mbyll">×</button></div>
+<p>Orari do të jetë menjëherë i disponueshëm për rezervim.</p>
+<label>Mjeku<select required id="slotDoctor"></select></label>
+<div class="row"><label>Data<input required type="date" id="slotDate"></label><label>Ora<input required type="time" step="60" id="slotTime"></label></div>
+<p id="slotError" role="alert"></p>
+<div class="row"><button id="slotBack" type="button">Kthehu</button><button id="slotSave" class="primary">Shto orarin</button></div>
+</form></dialog>
 <dialog id="profile" aria-labelledby="profileTitle">
 <form id="doctorForm">
 <div class="row"><h2 id="profileTitle">Shto mjek</h2><button type="button" id="profileClose" aria-label="Mbyll">×</button></div>
@@ -147,13 +170,45 @@ async function directory(){
   row.append(info,badge,btn);$('doctorRows').append(row)
  }
 }
+function syncDays(){
+ options('day',slots.filter(s=>s.doctor===$('doctor').value).map(s=>s.start.slice(0,10)))
+}
+$('addSlot').onclick=()=>{
+ const available=[...$('doctor').options].filter(opt=>slots.some(s=>s.doctor===opt.value&&s.accepting))
+ if(!available.length){$('msg').textContent='Nuk ka mjekë që pranojnë rezervime.';return}
+ $('slotDoctor').replaceChildren(...available.map(opt=>new Option(opt.text,opt.value)))
+ if(available.some(opt=>opt.value===$('doctor').value))$('slotDoctor').value=$('doctor').value
+ $('slotDate').value=$('day').value
+ $('slotTime').value=''
+ $('slotError').textContent=''
+ $('slotDialog').showModal()
+ $('slotTime').focus()
+}
+$('slotClose').onclick=$('slotBack').onclick=()=>$('slotDialog').close()
+$('slotForm').onsubmit=async e=>{
+ e.preventDefault()
+ if($('slotSave').disabled)return
+ const doctor=$('slotDoctor').value, day=$('slotDate').value
+ const start=day+' '+$('slotTime').value
+ $('slotSave').disabled=true
+ try{
+  await api('addSlot',{doctor,start})
+  $('slotDialog').close()
+  $('msg').textContent='Orari u shtua për '+doctor+' · '+displayTime(start)
+  await load()
+  $('doctor').value=doctor;syncDays();$('day').value=day;render()
+ }catch(err){
+  if($('slotDialog').open)$('slotError').textContent=err.message
+  else $('msg').textContent=err.message
+ }finally{$('slotSave').disabled=false}
+}
 async function load(){
  const data=await api('list');slots=data.slots;role=data.role;staff=role==='staff'
  await directory()
  if(!slots.some(s=>s.state==='mine'&&s.id===from))from=0
  $('history').replaceChildren()
  const history=await api('history')
- const labels={book:'Kërkesë e re',move:'Termini i ri',release:'Orari i mëparshëm u lirua',cancel:'Anuluar',confirm:'Konfirmuar',reject:'Refuzuar',open:'Orari u hap',close:'Orari u mbyll',import:'Rezervim ekzistues'}
+ const labels={addSlot:'Orari u shtua',book:'Kërkesë e re',move:'Termini i ri',release:'Orari i mëparshëm u lirua',cancel:'Anuluar',confirm:'Konfirmuar',reject:'Refuzuar',open:'Orari u hap',close:'Orari u mbyll',import:'Rezervim ekzistues'}
  for(const entry of history){
   const row=document.createElement('div'),time=document.createElement('time')
   row.className='visit'
@@ -168,7 +223,7 @@ async function load(){
   const s=slots.find(s=>s.doctor===opt.value)
   opt.textContent=s.doctor+' · '+s.specialty+(s.accepting?'':' (pa rezervime të reja)')
  }
- options('day',slots.map(s=>s.start.slice(0,10)));show(true);render()
+ syncDays();$('addSlot').hidden=!staff;show(true);render()
 }
 function render(){
  const doctor=role==='doctor'
@@ -207,12 +262,12 @@ function render(){
  $('mine').append(row)
  }
  $('title').textContent=doctor?'Orari im':staff?'Menaxho orarin':from?'Zgjidh terminin e ri':'Zgjidh një termin'
- $('hint').textContent=doctor?'Shqyrto kërkesat në krye të faqes.':staff?'Kliko një orar të lirë për ta mbyllur ose një të mbyllur për ta hapur.':from?'Po ndryshon vizitën e datës '+slots.find(s=>s.id===from)?.start:'Zgjidh mjekun, datën dhe orën e vizitës.'
+ $('hint').textContent=doctor?'Mund të mbyllësh ose të rihapësh vetëm oraret e tua pa rezervim.':staff?'Kliko një orar të lirë për ta mbyllur ose një të mbyllur për ta hapur.':from?'Po ndryshon vizitën e datës '+slots.find(s=>s.id===from)?.start:'Zgjidh mjekun, datën dhe orën e vizitës.'
  $('grid').replaceChildren()
  for(const s of slots.filter(s=>s.doctor===$('doctor').value&&s.start.startsWith($('day').value))){
- const b=document.createElement('button');b.disabled=doctor||!s.accepting||s.state!=='free'&&!(staff&&s.state==='closed')
+ const b=document.createElement('button');b.dataset.state=s.state;b.disabled=!s.accepting||s.state!=='free'&&!((staff||doctor)&&s.state==='closed')
  b.innerHTML='<strong>'+s.start.slice(11)+'</strong>';b.append(s.patient?s.patient+(s.status==='confirmed'?' ✓':' (në pritje)'):({free:'I lirë',closed:'Mbyllur',mine:'I yti',busy:'I zënë'})[s.state])
- b.onclick=()=>ask(staff?'toggle':from?'move':'book',s)
+ b.onclick=()=>ask(staff||doctor?(s.state==='free'?'close':'open'):from?'move':'book',s)
  $('grid').append(b)
  }
 }
@@ -266,12 +321,13 @@ function ask(op,s){
  dialog.showModal()
 }
 async function change(op,id,revision=0){
- try{await api(op,{id,from,revision});from=0;$('msg').textContent=({confirm:'Vizita u konfirmua.',reject:'Kërkesa u refuzua.',book:'Orari u rezervua. Prit konfirmimin e mjekut.',move:'Termini u ndryshua.',cancel:'Termini u anulua.',toggle:'Orari u përditësua.'})[op]}
+ try{await api(op,{id,from,revision});from=0;$('msg').textContent=({confirm:'Vizita u konfirmua.',reject:'Kërkesa u refuzua.',book:'Orari u rezervua. Prit konfirmimin e mjekut.',move:'Termini u ndryshua.',cancel:'Termini u anulua.',open:'Orari u hap.',close:'Orari u mbyll.'})[op]}
  catch(e){$('msg').textContent=e.message}
  await load().catch(e=>$('msg').textContent=e.message)
 }
 $('form').onsubmit=async e=>{e.preventDefault();try{await api(e.submitter.value,{name:$('username').value,pass:$('pass').value});$('form').reset();$('msg').textContent='';await load()}catch(e){$('msg').textContent=e.message}}
-$('doctor').onchange=$('day').onchange=render
+$('doctor').onchange=()=>{syncDays();render()}
+$('day').onchange=render
 $('refresh').onclick=()=>load().catch(e=>$('msg').textContent=e.message)
 $('out').onclick=async()=>{await api('logout');location.reload()}
 load().catch(()=>show(false))
