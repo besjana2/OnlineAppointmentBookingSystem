@@ -77,4 +77,11 @@ Për përdorim real do të zëvendësoja së pari llogarinë e përbashkët të 
 ### ADR 07. Kontrolli i versionit para vendimit
 POST /api/confirm dhe /api/reject marrin id dhe revision nga lista e mjekut. Identifikuesi i ngjarjes së fundit vepron si version. Serveri verifikon mjekun, pacientin, gjendjen dhe versionin brenda transaksionit. Një vendim i vjetruar merr 409. Vetëm kontrolli i ID-së së orarit do të lejonte që vendimi për një pacient të prekte një pacient tjetër. Mjeku duhet të rifreskojë listën pas konfliktit.
 
-POST /api/history filtron në server sipas pacientit ose mjekut. Stafi sheh historikun e klinikës. GET /health kontrollon leximin e orarit. Prova e zgjeruar kaloi 21 kontrolle duke përfshirë izolimin e mjekëve, kërkesat e vjetruara dhe privatësinë e historikut. Llogaritë e mjekëve janë ende fikse dhe historiku nuk ka politikë automatike fshirjeje.
+POST /api/history filtron në server sipas pacientit ose mjekut. Stafi sheh historikun e klinikës. GET /health kontrollon leximin e orarit. Prova e zgjeruar kaloi 21 kontrolle duke përfshirë izolimin e mjekëve, kërkesat e vjetruara dhe privatësinë e historikut. Historiku nuk ka politikë automatike fshirjeje.
+
+### ADR 08. Regjistri i mjekëve dhe disponueshmëria
+Web/Doctors.cs ruan llogaritë e reja në users, profilet në doctors dhe oraret në slots, brenda një transaksioni SQLite. Emri i përdoruesit mban parashtesën @, të ndaluar në regjistrimin publik. Vetëm klinika ka qasje te POST /api/doctors, /api/createDoctor dhe /api/updateDoctor. Fjalëkalimi ruhet si hash.
+
+Në vend të një liste fikse në kod, databaza mban specializimin dhe lejen për rezervime të reja. Pezullimi kontrollohet edhe në komandën SQL të rezervimit, prandaj vlen edhe për një faqe të vjetruar. Nuk ndryshon vizitat ekzistuese ose bllokimet individuale. Lidhja e orareve përmes emrit unik ruan përputhshmërinë me të dhënat e mëparshme, por pengon riemërtimin. Një version i ardhshëm mund të përdorë ID numerike për mjekët.
+
+Pas zgjerimit, programi i testeve përmban 31 kontrolle, përfshirë krijimin e një mjeku, izolimin e roleve, konfliktet gjatë regjistrimit dhe pezullimin e rezervimeve.

@@ -27,6 +27,15 @@ Rezervimi bllokon menjëherë orën dhe merr statusin **Në pritje**. Në një d
 
 Versioni v1.0 dhe materialet Word e PowerPoint i përkasin demonstrimit fillestar. Për ndryshimet pas tij shih Arkitektura.md. Para hapjes së një baze të vjetër, ruaj një kopje rezervë. Aplikacioni shton tabelën events dhe i trajton vizitat ekzistuese si kërkesa në pritje. Mos përdor dy versione të aplikacionit mbi të njëjtën bazë.
 
+## Si shtohet një mjek
+
+1. Hyr si `klinika`. Te **Mjekët e klinikës** zgjidh **+ Shto mjek**.
+2. Plotëso emrin dhe mbiemrin, specializimin, emrin e përdoruesit dhe një fjalëkalim prej 8–128 karakteresh. Për shembull, `elira` ruhet si `@elira`.
+3. Zgjidh **Krijo llogarinë**. Në një dritare private hyr me `@elira` dhe fjalëkalimin që caktove. Pacienti duhet ta rifreskojë listën për të parë mjekun e ri.
+4. Me **Ndrysho** mund të përditësosh specializimin dhe të çaktivizosh ose aktivizosh **Pranon rezervime të reja**. Pezullimi nuk e bllokon hyrjen e mjekut dhe ruan vizitat ekzistuese.
+
+Emri i plotë dhe emri i përdoruesit duhet të jenë unikë. Për dy mjekë me emër të njëjtë, shto edhe emrin e mesëm. Emrat mbeten të pandryshueshëm sepse oraret lidhen me emrin e mjekut.
+
 ## Testet
 Nga rrënja e projektit:
 
