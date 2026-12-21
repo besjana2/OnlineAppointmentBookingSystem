@@ -8,6 +8,7 @@ Dy pacientë mund të shohin të njëjtën orë të lirë para se njëri të kon
 ```mermaid
 flowchart LR
  P[Pacienti] -->|Rezervon, ndryshon, anulon| T[Sistemi Termini]
+ M[Mjeku] -->|Konfirmon ose refuzon kërkesat e veta| T
  K[Stafi i klinikës] -->|Hap dhe mbyll orare| T
  T -->|Kthen konfirmimin ose konfliktin| P
  T -->|Tregon listën e vizitave| K
@@ -16,17 +17,17 @@ flowchart LR
 ## C4 • Niveli 2, kontejnerët
 ```mermaid
 flowchart LR
- P[Pacienti ose stafi] -->|Përdor faqen| UI
+ P[Pacienti, mjeku ose stafi] -->|Përdor faqen| UI
  subgraph Termini
  UI[Shfletuesi • HTML, CSS, JavaScript] -->|HTTP POST me JSON dhe cookie| API[ASP.NET Core 9 • Minimal API]
  API -->|SQL me parametra dhe transaksione| DB[(SQLite • termini.db)]
  end
 ```
 
-Web/wwwroot/index.html paraqet oraret. Web/Program.cs kontrollon hyrjen dhe rolet. Web/Schedule.cs zbaton rregullat e rezervimeve përmes SQL. Identiteti zotëron llogaritë dhe sesionet. Orari zotëron gjendjen e vizitave. Pacienti identifikohet nga sesioni, jo nga emri i dërguar gjatë rezervimit.
+Web/wwwroot/index.html paraqet oraret. Web/Program.cs verifikon sesionin. BookingService kontrollon lejet dhe drejton veprimet te Schedule. Web/Schedule.cs zbaton rregullat e rezervimeve përmes SQL. Identiteti zotëron llogaritë dhe sesionet. Orari zotëron gjendjen e vizitave. Pacienti identifikohet nga sesioni, jo nga emri i dërguar gjatë rezervimit.
 
 ## Modeli dhe kontrata
-users(name PK, hash) lidhet 1 me shumë me slots(id PK, doctor, start, patient FK, blocked). Një rresht është i lirë, i mbyllur ose i rezervuar. Çifti (doctor,start) është unik. Indeksi one_visit ndalon dy vizita të një pacienti në të njëjtën orë. Anulimi liron rreshtin pa ruajtur historinë.
+users(name PK, hash) lidhet 1 me shumë me slots(id PK, doctor, start, patient FK, blocked). Një rresht është i lirë, i mbyllur ose i rezervuar. Çifti (doctor,start) është unik. Indeksi one_visit ndalon dy vizita të një pacienti në të njëjtën orë. Anulimi liron rreshtin dhe shton një ngjarje në events.
 
 Çdo kërkesë POST /api/{op} përdor JSON dhe X-Termini me vlerë 1. register dhe login marrin name e pass. list dhe logout marrin {}. book, cancel dhe toggle marrin id. move merr from dhe id. Përgjigjet përfshijnë 200 për sukses, 401 për mungesë sesioni, 403 për rol të palejuar, 409 për konflikt dhe 503 për gabim SQLite gjatë kërkesës.
 
@@ -37,7 +38,7 @@ users(name PK, hash) lidhet 1 me shumë me slots(id PK, doctor, start, patient F
 | Privatësia | Pacienti i dytë lexon listën dhe tenton anulimin e vizitës së tjetrit. Asnjë emër i zbuluar dhe asnjë anulim. | Fusha patient ishte null dhe anulimi mori 409 |
 | Performanca | 50 lexime radhazi pas ngrohjes. Synimi p95 nën 200 ms. | 3,28 ms në ekzekutimin fillestar lokal |
 
-Koha përfshin kërkesën HTTP dhe leximin e JSON. Matja përdor vlerën e 48-të në rend rritës. Nuk parashikon performancën në internet. Programi Tests/Program.cs kaloi 10 kontrolle, përfshirë rikthimin e transaksionit. Regjistrat e ASP.NET Core tregojnë kodin HTTP dhe kohën. Aplikacioni regjistron veprimin dhe ID-në e terminit pas suksesit.
+Koha përfshin kërkesën HTTP dhe leximin e JSON. Matja përdor vlerën e 48-të në rend rritës. Nuk parashikon performancën në internet. Në versionin fillestar, programi Tests/Program.cs kaloi 10 kontrolle, përfshirë rikthimin e transaksionit. Regjistrat e ASP.NET Core tregojnë kodin HTTP dhe kohën. Aplikacioni regjistron veprimin dhe ID-në e terminit pas suksesit.
 
 ## Vendimet arkitekturore të pranuara
 ### ADR 01 • Monolit me shtresa
@@ -59,3 +60,21 @@ Një token i rastësishëm në cookie HttpOnly lidhet me llogarinë për dy orë
 Nëse baza dështon gjatë një kërkese, API kthen 503. Pas një përgjigjeje të humbur përdoruesi duhet të rifreskojë listën para riprovimit. Pamja e një shfletuesi tjetër mbetet e vjetruar deri në rifreskim. Nuk përdoret broker. Prototipi nuk kërkon shërbim cloud me pagesë. Kostoja e prodhimit nuk është matur.
 
 Për përdorim real do të zëvendësoja së pari llogarinë e përbashkët të stafit me role individuale dhe auditim. Do të kërkoheshin HTTPS, kufizim tentativash, pastrim i sesioneve të skaduara, kopje rezervë dhe teste rikuperimi. Për disa instanca do të rishikoja ADR 05 me ruajtje të përbashkët të sesioneve.
+
+## Zgjerimet pas v1.0
+
+### ADR 06. Historiku dhe vendimet e mjekut
+Çdo shkrim i suksesshëm shton një ngjarje në events brenda të njëjtit transaksion. Rreshti përmban slot, patient, action, actor dhe at në UTC. Ndryshimi krijon dy ngjarje, një për lirimin e orës së vjetër dhe një për orën e re. Një dështim i kthen prapa të dyja. Alternativa e ruajtjes vetëm të statusit aktual do të humbte arsyen e lirimit të një orari. Kostoja e historikut është rritja e tabelës dhe leximi i ngjarjes së fundit për çdo vizitë.
+
+| Gjendja | Veprimi | Rezultati |
+|---|---|---|
+| I lirë | Pacienti rezervon | Në pritje |
+| Në pritje | Mjeku konfirmon | Konfirmuar |
+| Në pritje | Mjeku refuzon | Orari lirohet dhe pacienti sheh refuzimin |
+| Në pritje ose konfirmuar | Pacienti ndryshon vizitën | Orari i ri pret konfirmim |
+| Në pritje ose konfirmuar | Pacienti anulon | Orari lirohet |
+
+### ADR 07. Kontrolli i versionit para vendimit
+POST /api/confirm dhe /api/reject marrin id dhe revision nga lista e mjekut. Identifikuesi i ngjarjes së fundit vepron si version. Serveri verifikon mjekun, pacientin, gjendjen dhe versionin brenda transaksionit. Një vendim i vjetruar merr 409. Vetëm kontrolli i ID-së së orarit do të lejonte që vendimi për një pacient të prekte një pacient tjetër. Mjeku duhet të rifreskojë listën pas konfliktit.
+
+POST /api/history filtron në server sipas pacientit ose mjekut. Stafi sheh historikun e klinikës. GET /health kontrollon leximin e orarit. Prova e zgjeruar kaloi 21 kontrolle duke përfshirë izolimin e mjekëve, kërkesat e vjetruara dhe privatësinë e historikut. Llogaritë e mjekëve janë ende fikse dhe historiku nuk ka politikë automatike fshirjeje.

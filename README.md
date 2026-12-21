@@ -12,6 +12,21 @@ Hap http://localhost:5188. Në Windows mund të klikosh dy herë Start.cmd. Për
 
 Krijo një llogari fiktive pacienti me emër të thjeshtë dhe fjalëkalim prej të paktën 8 karakteresh. Për stafin përdor **klinika** dhe **Demo!2026**. Kjo llogari publike është vetëm për demonstrim lokal. Mos përdor të dhëna reale dhe mos e ekspozo aplikacionin në internet.
 
+## Rolet dhe konfirmimi i vizitës
+
+| Roli | Llogaria lokale | Çfarë mund të bëjë |
+|---|---|---|
+| Pacienti | Regjistro një emër të ri | Kërkon vizitë, ndryshon ose anulon terminin dhe kontrollon historikun personal |
+| Mjekja | @arta | Shqyrton kërkesat për Dr. Arta Berisha |
+| Mjeku | @luan | Shqyrton kërkesat për Dr. Luan Gashi |
+| Stafi | klinika | Menaxhon disponueshmërinë dhe sheh statistikat e klinikës |
+
+Fjalëkalimi fillestar i llogarive të demonstrimit është `Demo!2026`. Për mjekët mund të caktosh TERM_DOCTOR_PASSWORD para krijimit të llogarive. Ndryshimi i variablës nuk rivendos fjalëkalimet ekzistuese.
+
+Rezervimi bllokon menjëherë orën dhe merr statusin **Në pritje**. Në një dritare private hyr si @arta për vizitat e mjekes Arta Berisha. Zgjidh Konfirmo ose Refuzo. Pacienti klikon Rifresko për të parë vendimin. Refuzimi e liron orën. Ndryshimi i vizitës kërkon konfirmim të ri. Historiku tregon deri në 50 veprime të fundit.
+
+Versioni v1.0 dhe materialet Word e PowerPoint i përkasin demonstrimit fillestar. Për ndryshimet pas tij shih Arkitektura.md. Para hapjes së një baze të vjetër, ruaj një kopje rezervë. Aplikacioni shton tabelën events dhe i trajton vizitat ekzistuese si kërkesa në pritje. Mos përdor dy versione të aplikacionit mbi të njëjtën bazë.
+
 ## Testet
 Nga rrënja e projektit:
 
@@ -20,11 +35,13 @@ dotnet build
 dotnet run --project Tests --no-build
 ```
 
+Kontrollo gatishmërinë e databazës me GET /health. Përgjigjja 200 tregon se tabela slots mund të lexohet.
+
 Tests është program verifikimi me klientë HTTP, server në port të lirë dhe bazë të përkohshme. Gabimi ndal ekzekutimin. Baza e aplikacionit Web/termini.db krijohet automatikisht. Në çdo nisje shtohen oraret e mungura për 14 ditët e ardhshme, nga e hëna deri të premten. Rinis aplikacionin për të zgjatur kalendarin. Sesionet humbin pas rinisjes, rezervimet ruhen.
 
 ## Demonstrimi në 3 minuta
 1. Hap një dritare normale dhe një private. Regjistro dy pacientë me emra të ndryshëm. Hap të njëjtin mjek dhe datë në të dyja.
 2. Rezervo orën 09:00 në të parën. Pa rifreskuar të dytën, kërko po atë orë. Shfaqet konflikti dhe lista përditësohet.
-3. Në dritaren e parë kliko Ndrysho dhe zgjidh orën 10:00. Konfirmo dhe më pas anulo. Me llogarinë e stafit mbyll një orar të lirë dhe hape përsëri.
+3. Në dritaren e parë kliko Ndrysho dhe zgjidh orën 10:00. Dërgo kërkesën, kontrollo vendimin e mjekut dhe më pas anulo. Me llogarinë e stafit mbyll një orar të lirë dhe hape përsëri.
 
 Shih [Arkitektura.md](Arkitektura.md) për diagramet, vendimet dhe rezultatet. Për dorëzim ngarko projektin dhe slajdet në Moodle, kryej vlerësimin e kolegëve dhe publiko versionin v1.0 në depon e kursit.
