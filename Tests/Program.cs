@@ -1,0 +1,46 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+var socket=new TcpListener(IPAddress.Loopback,0);
+socket.Start();
+var url="http://127.0.0.1:"+((IPEndPoint)socket.LocalEndpoint).Port;
+socket.Stop();
+var file=Path.GetFullPath(Guid.NewGuid()+".db");
+var info=new ProcessStartInfo("dotnet","bin/Debug/net9.0/Web.dll --urls "+url){WorkingDirectory="Web",UseShellExecute=false};
+info.Environment["TERM_DB"]=file;
+using var server=Process.Start(info)!;
+try{
+HttpClient Client(){
+ var c=new HttpClient(){BaseAddress=new Uri(url)};
+ c.DefaultRequestHeaders.Add("X-Termini","1");return c;
+}
+using var a=Client();using var b=Client();using var admin=Client();
+for(int i=0;i<60;i++){try{if((await a.GetStringAsync("/")).Contains("Termini"))break;}catch(HttpRequestException){await Task.Delay(150);}}
+async Task<int> Post(HttpClient c,string op,object data)=> (int)(await c.PostAsJsonAsync("/api/"+op,data)).StatusCode;
+void Check(bool ok,string label){if(!ok)throw new Exception(label);Console.WriteLine("PASS "+label);}
+async Task<JsonElement[]> Slots(HttpClient c){
+ var r=await c.PostAsJsonAsync("/api/list",new {});
+ return (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("slots").EnumerateArray().ToArray();
+}
+Check(await Post(a,"list",new {})==401,"anonymous");
+var login=new {name="pacienti",pass="Password1"};
+Check(await Post(a,"register",login)==200 && await Post(b,"register",new {name="tjetri",pass="Password2"})==200,"register");
+Check(await Post(admin,"login",new {name="klinika",pass="Demo!2026"})==200,"staff");
+var ids=(await Slots(a)).Select(s=>s.GetProperty("id").GetInt32()).ToArray();
+var id=ids[0];
+Check(await Post(a,"toggle",new {id})==403,"role");
+Check(await Post(admin,"toggle",new {id})==200 && await Post(a,"book",new {id})==409 && await Post(admin,"toggle",new {id})==200,"blocked");
+var codes=await Task.WhenAll(Enumerable.Range(0,20).Select(i=>Post(i%2==0?a:b,"book",new {id})));
+Check(codes.Count(x=>x==200)==1 && codes.Count(x=>x==409)==19,"race 1/20");
+bool Mine(JsonElement s)=>s.GetProperty("state").GetString()=="mine";
+var (winner,other)=Mine((await Slots(a))[0])?(a,b):(b,a);
+Check(await Post(other,"cancel",new {id})==409 && (await Slots(other))[0].GetProperty("patient").ValueKind==JsonValueKind.Null,"privacy");
+Check(await Post(other,"book",new {id=ids[2]})==200 && await Post(winner,"move",new {from=id,id=ids[2]})==409 && Mine((await Slots(winner))[0]),"rollback");
+Check(await Post(winner,"move",new {from=id,id=ids[4]})==200 && await Post(winner,"cancel",new {id=ids[4]})==200,"move cancel");
+Check(await Post(a,"logout",new {})==200 && await Post(a,"list",new {})==401 && await Post(a,"login",login)==200,"session");
+var times=new List<double>();
+for(int i=0;i<50;i++){var sw=Stopwatch.StartNew();await Slots(a);times.Add(sw.Elapsed.TotalMilliseconds);}
+Console.WriteLine($"p95 {times.Order().ElementAt(47):F2} ms");
+}finally{if(!server.HasExited)server.Kill(true);server.WaitForExit();File.Delete(file);}
