@@ -1,75 +1,33 @@
 <!doctype html><html lang="sq"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Termini · Klinika</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f1f6f6;color:#14364a;font:16px/1.5 system-ui}main,header{width:min(960px,92%);margin:auto}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}header{padding:26px 0;font-size:22px;color:#006f69}section{background:white;padding:clamp(18px,4vw,42px);border-radius:22px;margin:18px 0;box-shadow:0 6px 28px #14364a09}h1{font-size:clamp(26px,4vw,40px);line-height:1.15;margin:10px 0 20px}h2{font-size:21px}small{color:#08796e;font-weight:700;letter-spacing:1px}input,button,select{border:1px solid #c7dada;border-radius:10px;font:inherit;padding:11px 16px;background:white;color:inherit}button{cursor:pointer;font-weight:600}button:hover,button.primary{background:#006e65;color:white}button:disabled{background:#eef2f4;color:#637584;cursor:default}input{display:block;width:100%;margin:6px 0 18px}#auth{max-width:490px;margin:6vh auto}#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:22px}#grid button{padding:18px 4px;overflow-wrap:anywhere}#grid strong{display:block;font-size:23px}.visit{padding:16px 0;border-top:1px solid #dae5e6}#msg{background:#fff0ce;padding:12px 18px;border-radius:10px;position:sticky;top:6px}#msg:empty,[hidden]{display:none!important}footer{text-align:center;color:#536c76;font-size:14px;margin:30px}
-#metrics{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
-#metrics div{flex:1;min-width:110px;padding:16px;background:#e7f4f1;border-radius:12px}
-#metrics strong{display:block;font-size:26px;color:#006e65}
-#history time{display:block;color:#537078;font-size:14px}
-#decision{width:min(448px,calc(100% - 28px));max-height:90dvh;border:none;border-radius:24px;padding:0;color:#14364a;box-shadow:0 22px 75px #06243742;--accent:#006e65;--soft:#def5ef}
-#decision::backdrop{background:rgb(10 34 49 / 48%);backdrop-filter:blur(4px)}
-#decision[data-danger=true]{--accent:#b62d38;--soft:#ffebeb}
-#decision form{padding:clamp(20px,5vw,30px)}
-#decision h2{font-size:24px;line-height:1.23;letter-spacing:-.6px;margin:20px 0 8px}
-#decision p{margin:0;color:#506575;font-size:15px}
-#decision svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#symbol,#dismiss{display:grid;place-items:center;border-radius:50%;color:var(--accent);background:var(--soft);width:50px;height:50px}
-#dismiss{border:0;width:40px;height:40px;padding:0;color:#526979;background:transparent;align-self:flex-start}
-#dismiss:hover,#decision .back:hover{background:#edf3f4;color:#153649}
-#decision dl{margin:20px 0 26px;padding:4px 16px;background:#f3f7f8;border-radius:14px;font-size:14px}
-#decision dl div{display:flex;justify-content:space-between;gap:14px;padding:11px 0}
-#decision dl div+div{border-top:1px solid #dce7eb}
-#decision dt{color:#506575}
-#decision dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}
-#decision .actions{display:flex;gap:10px}
-#decision .actions button{font-size:15px;min-height:46px;padding:10px 14px}
-#decision .back{flex:1}
-#approve{flex:1.7;background:var(--accent);border-color:var(--accent);color:white}
-#approve:hover{filter:brightness(.89)}
-#decision button:focus-visible{outline:3px solid #2684bd;outline-offset:3px}
-body:has(#decision[open]){overflow:hidden}
-@media(max-width:380px){#decision .actions{flex-direction:column-reverse}}
-@media(prefers-reduced-motion:no-preference){#decision[open]{animation:enter .16s ease-out}@keyframes enter{from{opacity:0;transform:translateY(8px)}}}
-#profile{width:min(460px,calc(100% - 28px));max-height:92dvh;border:0;border-radius:22px;padding:clamp(18px,5vw,28px);color:#14364a;box-shadow:0 22px 75px #06243742}
-#profile::backdrop{background:#0a22317a;backdrop-filter:blur(4px)}
-#profile h2,#directory h2{margin:0}
-#profile label{display:block;font-size:15px;font-weight:600}
-#profile input{margin:5px 0 13px;font-weight:400;width:100%}
-#profile input:disabled{color:#536c76;background:#eef4f4}
-#profile input[type=checkbox]{width:18px;height:18px;display:inline;vertical-align:middle;margin:0 6px 0 0;accent-color:#006e65}
-#profile p,#directory p{font-size:14px;color:#536c76;margin:8px 0 18px}
-#profile #profileError{color:#ae2835}
-#profileClose{border:none;padding:3px 10px;font-size:24px}
-#directory .visit{margin-top:12px;padding-bottom:0}
-#directory .visit span{display:block;color:#526979;font-size:14px;overflow-wrap:anywhere}
-#directory .visit div{min-width:0;flex:1 1 200px;overflow-wrap:anywhere}
-#directory .visit em{font-style:normal;font-size:13px;color:#006e65;background:#e2f6ef;padding:5px 10px;border-radius:20px}
-#directory .visit em.paused{color:#904710;background:#fff0ce}
-select{max-width:100%}
-body:has(#profile[open]){overflow:hidden}
-#slotDialog{width:min(446px,calc(100% - 28px));max-height:92dvh;border:none;border-radius:22px;padding:clamp(20px,5vw,28px);color:#14364a;box-shadow:0 22px 75px #06243742}
-#slotDialog::backdrop{background:#0a22317a;backdrop-filter:blur(4px)}
-#slotDialog h2{margin:0;font-size:25px}
-#slotDialog label{display:block;font-weight:600;font-size:15px;flex:1 1 145px;min-width:0}
-#slotDialog input,#slotDialog select{width:100%;min-width:0;margin:6px 0 14px;font-weight:400}
-#slotDialog p{font-size:14px;color:#526979;margin:8px 0 20px}
-#slotDialog #slotError{color:#ae2835}
-#slotClose{border:0;padding:3px 10px;font-size:24px}
-#slotDialog .row{gap:10px}
-#slotDialog .row:last-child button{flex:1}
-#addSlot{margin-bottom:10px}
-#grid button[data-state=closed]:enabled{background:#f1f4f7;color:#43566a;border-style:dashed}
-#grid button[data-state=closed]:enabled:hover{background:#e0eaef}
-body:has(#slotDialog[open]){overflow:hidden}
-</style>
-<header><b>✚ &nbsp; Termini</b><button id="out" hidden>Dil</button></header>
+<meta name="theme-color" content="#09111c">
+<link rel="stylesheet" href="/portal.css">
+<body>
+<header><div class="bar">
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#66e5c5"/><path d="M6 19h6l4-10 5 18 3-8h6" stroke="#082521" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Termini</div>
+<div class="row"><span id="who" hidden></span><button id="out" hidden><svg viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>Dil</button></div>
+</div></header>
 <main><div role="status" id="msg"></div>
-<section id="auth"><small>TERMINI • KLINIKA</small><h1>Hyr në portal</h1>
-<form id="form"><label>Emri i përdoruesit<input id="username" required minlength="3" autocomplete="username"></label><label>Fjalëkalimi<input id="pass" type="password" minlength="8" required autocomplete="current-password"></label>
-<div class="row"><button class="primary" value="login">Kyçu</button><button value="register">Krijo llogari</button></div></form></section>
+<div id="auth">
+<div class="intro">
+<small>PORTALI I KLINIKËS</small>
+<h1>Vizita jote,<br><span>në orarin tënd.</span></h1>
+<p>Zgjidh mjekun, rezervo një termin dhe ndiq konfirmimin e vizitës në një vend.</p>
+<svg class="pulse" viewBox="0 0 560 160" aria-hidden="true">
+<defs><pattern id="lines" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" stroke="#5483a4" fill="none" opacity=".27"/></pattern>
+<linearGradient id="wave"><stop stop-color="#57dec5" stop-opacity="0"/><stop offset=".24" stop-color="#57dec5"/><stop offset=".65" stop-color="#87ebdb"/><stop offset="1" stop-color="#73b9ff" stop-opacity="0"/></linearGradient></defs>
+<rect width="560" height="160" fill="url(#lines)"/>
+<path d="M0 88H85Q98 88 105 76T124 76Q132 88 143 88H165L177 101 195 19 214 140 231 70 242 88H266C294 88 293 49 317 60S333 88 358 88H560" stroke="url(#wave)" fill="none" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="358" cy="88" r="14" fill="#73e2cc" opacity=".14"/><circle cx="358" cy="88" r="5" fill="#96f8df"/></svg>
+</div>
+<section class="signin"><h2>Hyr në portal</h2><p>Përdor të dhënat e llogarisë sate.</p>
+<form id="form"><label>Emri i përdoruesit<input id="username" required minlength="3" placeholder="Emri i përdoruesit" autocomplete="username"></label>
+<label for="pass">Fjalëkalimi</label><div class="password"><input id="pass" type="password" minlength="8" required autocomplete="current-password" placeholder="••••••••"><button type="button" id="reveal" aria-label="Shfaq fjalëkalimin" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M3 3l18 18"/></svg></button></div>
+<button class="primary" value="login">Kyçu <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+<div class="register">Pacient i ri? <button value="register">Krijo llogari</button></div></form></section></div>
 <div id="panel" hidden><section id="summary" hidden><h2>Pasqyra e orareve të ardhshme</h2><div id="metrics"></div><div id="pending"></div></section><section id="directory" hidden>
 <div class="row"><h2>Mjekët e klinikës</h2><button class="primary" id="addDoctor">+ Shto mjek</button></div>
-<div id="doctorRows"></div></section><section id="mine"></section><section><small id="who"></small><div class="row"><h1 id="title"></h1><button id="addSlot" class="primary" hidden>+ Shto orar</button></div>
-<div class="row"><select id="doctor" aria-label="Mjeku"></select><select id="day" aria-label="Data"></select><button id="refresh">Rifresko</button></div><p id="hint"></p><div id="grid"></div></section><section><h2>Historiku i fundit</h2><div id="history"></div></section></div>
+<div id="doctorRows"></div></section><section id="mine"></section><section id="schedule"><small id="roleLabel"></small><div class="row"><h1 id="title"></h1><button id="addSlot" class="primary" hidden>+ Shto orar</button></div>
+<div class="filters"><label>Mjeku<select id="doctor" aria-label="Mjeku"></select></label><label>Data<select id="day" aria-label="Data"></select></label><button id="refresh"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>Rifresko</button></div><p id="hint"></p><div id="grid"></div></section><section id="log"><h2>Historiku i fundit</h2><div id="history"></div></section></div>
 <footer>Prototip universitar · Përdor vetëm të dhëna fiktive</footer></main>
 <dialog id="slotDialog" aria-labelledby="slotTitle">
 <form id="slotForm">
@@ -111,7 +69,13 @@ async function api(op,data={}){
  if(!r.ok){if(r.status===401)show(false);throw Error(body.error||'Kërkesa dështoi.')}
  return body
 }
-function show(active){$('panel').hidden=$('out').hidden=!active;$('auth').hidden=active}
+$('reveal').onclick=()=>{
+ const visible=$('pass').type==='password'
+ $('pass').type=visible?'text':'password'
+ $('reveal').setAttribute('aria-pressed',String(visible))
+ $('reveal').setAttribute('aria-label',visible?'Fshih fjalëkalimin':'Shfaq fjalëkalimin')
+}
+function show(active){$('who').hidden=$('panel').hidden=$('out').hidden=!active;$('auth').hidden=active}
 function options(id,values){
  const el=$(id),old=el.value
  el.replaceChildren(...[...new Set(values)].map(v=>new Option(id==='day'?v.split('-').reverse().join('.'):v,v)))
@@ -214,12 +178,13 @@ async function load(){
  for(const entry of history){
   const row=document.createElement('div'),time=document.createElement('time')
   row.className='visit'
-  row.textContent=[labels[entry.action],entry.start,entry.doctor,role==='patient'?null:entry.patient].filter(Boolean).join(' · ')
+  row.textContent=[labels[entry.action],displayTime(entry.start),entry.doctor,role==='patient'?null:entry.patient].filter(Boolean).join(' · ')
   time.textContent='Regjistruar më '+entry.at
   row.append(time);$('history').append(row)
  }
  if(!history.length)$('history').textContent='Nuk ka ende veprime.'
- $('who').textContent='LLOGARIA · '+data.user
+ $('who').textContent=data.user
+ $('roleLabel').textContent=({staff:'ADMINISTRATOR',doctor:'MJEK',patient:'PACIENT'})[role]
  options('doctor',slots.map(s=>s.doctor))
  for(const opt of $('doctor').options){
   const s=slots.find(s=>s.doctor===opt.value)
@@ -236,7 +201,7 @@ function render(){
   for(const [key,label] of Object.entries({free:'Të lira',pending:'Në pritje',confirmed:'Konfirmuar',closed:'Mbyllur'})){
    const item=document.createElement('div'),num=document.createElement('strong')
    num.textContent=slots.filter(s=>s.state===key||s.status===key).length
-   item.append(num,label);$('metrics').append(item)
+   item.dataset.metric=key;item.append(num,label);$('metrics').append(item)
   }
   if(doctor){
    const queue=slots.filter(s=>s.status==='pending')
@@ -244,7 +209,7 @@ function render(){
    for(const s of queue){
     const row=document.createElement('div');row.className='row visit';row.textContent=s.start+' · '+s.patient
     for(const [op,label] of [['confirm','Konfirmo'],['reject','Refuzo']]){
-     const btn=document.createElement('button');btn.textContent=label
+     const btn=document.createElement('button');btn.dataset.action=op;btn.textContent=label
      btn.onclick=()=>ask(op,s)
      row.append(btn)
     }
@@ -257,8 +222,8 @@ function render(){
  if(!visits.length)$('mine').append('Nuk ke termine të rezervuara.')
  for(const s of visits){
  const row=document.createElement('div');row.className='row visit'
- row.innerHTML='<b>'+s.doctor+' · '+s.start+' · '+(s.status==='confirmed'?'Konfirmuar':'Në pritje')+'</b><button>Ndrysho</button><button>Anulo</button>'
- row.children[1].onclick=()=>{from=from===s.id?0:s.id;render()}
+ row.innerHTML='<b>'+s.doctor+' · '+displayTime(s.start)+' · '+(s.status==='confirmed'?'Konfirmuar':'Në pritje')+'</b><button>Ndrysho</button><button>Anulo</button>'
+ row.children[1].onclick=()=>{from=from===s.id?0:s.id;render();if(from)$('schedule').scrollIntoView({block:'start'})}
  if(from===s.id)row.children[1].textContent='Hiq dorë'
  row.children[2].onclick=()=>ask('cancel',s)
  $('mine').append(row)
@@ -327,7 +292,7 @@ async function change(op,id,revision=0){
  catch(e){$('msg').textContent=e.message}
  await load().catch(e=>$('msg').textContent=e.message)
 }
-$('form').onsubmit=async e=>{e.preventDefault();try{await api(e.submitter.value,{name:$('username').value,pass:$('pass').value});$('form').reset();$('msg').textContent='';await load()}catch(e){$('msg').textContent=e.message}}
+$('form').onsubmit=async e=>{e.preventDefault();try{await api(e.submitter.value,{name:$('username').value,pass:$('pass').value});$('form').reset();if($('pass').type==='text')$('reveal').click();$('msg').textContent='';await load()}catch(e){$('msg').textContent=e.message}}
 $('doctor').onchange=()=>{syncDays();render()}
 $('day').onchange=render
 $('refresh').onclick=()=>load().catch(e=>$('msg').textContent=e.message)
