@@ -14,7 +14,10 @@ internal sealed class SessionStore(TimeProvider clock)
         active[token] = (new Actor(name), clock.GetUtcNow().AddHours(2));
         context.Response.Cookies.Append("sid", token, new CookieOptions
         {
-            HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", Secure = context.Request.IsHttps
+            HttpOnly = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+            Secure = context.Request.IsHttps
         });
     }
 

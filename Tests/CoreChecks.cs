@@ -77,10 +77,10 @@ internal static class CoreChecks
         public bool Change(string op, long id, long from, string user) => false;
         public List<HistoryEntry> History(string user) => throw new NotSupportedException();
         public List<DoctorProfile> Directory() => throw new NotSupportedException();
-        public void CreateDoctor(string username,string hash,string display,string specialty) => throw new NotSupportedException();
-        public bool UpdateDoctor(string username,string specialty,bool accepting) => throw new NotSupportedException();
-        public List<SlotView> List(string user,bool staff,string? doctor) => throw new NotSupportedException();
-        public bool SetAvailability(long slot,string actor,bool open) => throw new NotSupportedException();
-        public bool AddSlot(string doctor,string start,string actor) => throw new NotSupportedException();
+        public void CreateDoctor(string username, string hash, string display, string specialty) => throw new NotSupportedException();
+        public bool UpdateDoctor(string username, string specialty, bool accepting) => throw new NotSupportedException();
+        public List<SlotView> List(string user, bool staff, string? doctor) => throw new NotSupportedException();
+        public bool SetAvailability(long slot, string actor, bool open) => throw new NotSupportedException();
+        public bool AddSlot(string doctor, string start, string actor) => throw new NotSupportedException();
     }
 }

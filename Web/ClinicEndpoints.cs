@@ -7,10 +7,12 @@ internal static class ClinicEndpoints
         AccountService accounts, DoctorService doctors, ScheduleService calendar, SessionStore sessions,
         ILogger<SessionStore> logger)
     {
-        IResult Error(int code,string msg) => Results.Json(new {error=msg},statusCode:code);
-        if(ctx.Request.Headers["X-Termini"]!="1") return Error(403,"Kërkesë e palejuar.");
-        try {
-            if(op is "login" or "register"){
+        IResult Error(int code, string msg) => Results.Json(new { error = msg }, statusCode: code);
+        if (ctx.Request.Headers["X-Termini"] != "1") return Error(403, "Kërkesë e palejuar.");
+        try
+        {
+            if (op is "login" or "register")
+            {
                 var name = accounts.Authenticate(input.Name, input.Pass, op == "register");
                 sessions.Start(ctx, name);
                 return Results.Ok(new { name });
@@ -40,15 +42,18 @@ internal static class ClinicEndpoints
                     bookings.Apply(actor, op, input.Id, input.From, input.Revision);
                     break;
             }
-            logger.LogInformation("Veprimi {Op}, termini {Id}",op,input.Id);
+            logger.LogInformation("Veprimi {Op}, termini {Id}", op, input.Id);
             return Results.Ok();
         }
         catch (UseCaseException error)
         {
             return Error(error.Reason switch
             {
-                Failure.Invalid => 400, Failure.Unauthorized => 401,
-                Failure.Forbidden => 403, Failure.Conflict => 409, _ => 500
+                Failure.Invalid => 400,
+                Failure.Unauthorized => 401,
+                Failure.Forbidden => 403,
+                Failure.Conflict => 409,
+                _ => 500
             }, error.Message);
         }
         catch (DbException e)
