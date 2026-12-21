@@ -5,6 +5,30 @@
 #metrics div{flex:1;min-width:110px;padding:16px;background:#e7f4f1;border-radius:12px}
 #metrics strong{display:block;font-size:26px;color:#006e65}
 #history time{display:block;color:#537078;font-size:14px}
+#decision{width:min(448px,calc(100% - 28px));max-height:90dvh;border:none;border-radius:24px;padding:0;color:#14364a;box-shadow:0 22px 75px #06243742;--accent:#006e65;--soft:#def5ef}
+#decision::backdrop{background:rgb(10 34 49 / 48%);backdrop-filter:blur(4px)}
+#decision[data-danger=true]{--accent:#b62d38;--soft:#ffebeb}
+#decision form{padding:clamp(20px,5vw,30px)}
+#decision h2{font-size:24px;line-height:1.23;letter-spacing:-.6px;margin:20px 0 8px}
+#decision p{margin:0;color:#506575;font-size:15px}
+#decision svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#symbol,#dismiss{display:grid;place-items:center;border-radius:50%;color:var(--accent);background:var(--soft);width:50px;height:50px}
+#dismiss{border:0;width:40px;height:40px;padding:0;color:#526979;background:transparent;align-self:flex-start}
+#dismiss:hover,#decision .back:hover{background:#edf3f4;color:#153649}
+#decision dl{margin:20px 0 26px;padding:4px 16px;background:#f3f7f8;border-radius:14px;font-size:14px}
+#decision dl div{display:flex;justify-content:space-between;gap:14px;padding:11px 0}
+#decision dl div+div{border-top:1px solid #dce7eb}
+#decision dt{color:#506575}
+#decision dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}
+#decision .actions{display:flex;gap:10px}
+#decision .actions button{font-size:15px;min-height:46px;padding:10px 14px}
+#decision .back{flex:1}
+#approve{flex:1.7;background:var(--accent);border-color:var(--accent);color:white}
+#approve:hover{filter:brightness(.89)}
+#decision button:focus-visible{outline:3px solid #2684bd;outline-offset:3px}
+body:has(#decision[open]){overflow:hidden}
+@media(max-width:380px){#decision .actions{flex-direction:column-reverse}}
+@media(prefers-reduced-motion:no-preference){#decision[open]{animation:enter .16s ease-out}@keyframes enter{from{opacity:0;transform:translateY(8px)}}}
 </style>
 <header><b>✚ &nbsp; Termini</b><button id="out" hidden>Dil</button></header>
 <main><div role="status" id="msg"></div>
@@ -14,6 +38,16 @@
 <div id="panel" hidden><section id="summary" hidden><h2>Pasqyra e orareve të ardhshme</h2><div id="metrics"></div><div id="pending"></div></section><section id="mine"></section><section><small id="who"></small><h1 id="title"></h1>
 <div class="row"><select id="doctor" aria-label="Mjeku"></select><select id="day" aria-label="Data"></select><button id="refresh">Rifresko</button></div><p id="hint"></p><div id="grid"></div></section><section><h2>Historiku i fundit</h2><div id="history"></div></section></div>
 <footer>Prototip universitar · Përdor vetëm të dhëna fiktive</footer></main>
+<dialog id="decision" aria-labelledby="question" aria-describedby="explanation">
+<form method="dialog">
+<div class="row">
+<span id="symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/><path id="mark"/></svg></span>
+<button type="button" id="dismiss" aria-label="Mbyll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+</div>
+<h2 id="question"></h2><p id="explanation"></p>
+<dl id="details"></dl>
+<div class="actions"><button class="back" type="button" autofocus>Kthehu</button><button id="approve" value="yes"></button></div>
+</form></dialog>
 <script>
 const $=id=>document.getElementById(id)
 let role='patient',slots=[],staff=false,from=0
@@ -64,7 +98,7 @@ function render(){
     const row=document.createElement('div');row.className='row visit';row.textContent=s.start+' · '+s.patient
     for(const [op,label] of [['confirm','Konfirmo'],['reject','Refuzo']]){
      const btn=document.createElement('button');btn.textContent=label
-     btn.onclick=()=>{if(confirm(label+' vizitën e '+s.patient+' më '+s.start+'?'))change(op,s.id,s.revision)}
+     btn.onclick=()=>ask(op,s)
      row.append(btn)
     }
     $('pending').append(row)
@@ -79,7 +113,7 @@ function render(){
  row.innerHTML='<b>'+s.doctor+' · '+s.start+' · '+(s.status==='confirmed'?'Konfirmuar':'Në pritje')+'</b><button>Ndrysho</button><button>Anulo</button>'
  row.children[1].onclick=()=>{from=from===s.id?0:s.id;render()}
  if(from===s.id)row.children[1].textContent='Hiq dorë'
- row.children[2].onclick=()=>{if(confirm('Ta anulosh vizitën më '+s.start+'?'))change('cancel',s.id)}
+ row.children[2].onclick=()=>ask('cancel',s)
  $('mine').append(row)
  }
  $('title').textContent=doctor?'Orari im':staff?'Menaxho orarin':from?'Zgjidh terminin e ri':'Zgjidh një termin'
@@ -88,9 +122,58 @@ function render(){
  for(const s of slots.filter(s=>s.doctor===$('doctor').value&&s.start.startsWith($('day').value))){
  const b=document.createElement('button');b.disabled=doctor||s.state!=='free'&&!(staff&&s.state==='closed')
  b.innerHTML='<strong>'+s.start.slice(11)+'</strong>';b.append(s.patient?s.patient+(s.status==='confirmed'?' ✓':' (në pritje)'):({free:'I lirë',closed:'Mbyllur',mine:'I yti',busy:'I zënë'})[s.state])
- b.onclick=()=>{if(staff||confirm('Dërgon kërkesën për vizitë te '+s.doctor+' më '+s.start+'?'))change(staff?'toggle':from?'move':'book',s.id)}
+ b.onclick=()=>ask(staff?'toggle':from?'move':'book',s)
  $('grid').append(b)
  }
+}
+const dialog=$('decision')
+let submitting=false
+$('dismiss').onclick=dialog.querySelector('.back').onclick=()=>dialog.close('back')
+dialog.onclick=e=>{
+ const r=dialog.getBoundingClientRect()
+ if(e.target===dialog && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close('back')
+}
+function displayTime(start){
+ const [date,time]=start.split(' ')
+ return date.split('-').reverse().join('.')+' · '+time
+}
+function ask(op,s){
+ if(submitting||dialog.open)return
+ const key=op==='toggle'?(s.state==='free'?'close':'open'):op
+ const [title,description,action]={
+  book:['Ta rezervosh këtë termin?','Mjeku do ta shqyrtojë kërkesën. Statusin e gjen te terminet e tua.','Dërgo kërkesën'],
+  move:['Ta ndryshosh terminin?','Orari i vjetër lirohet pasi të rezervohet i riu. Mjeku duhet ta konfirmojë sërish vizitën.','Ndrysho terminin'],
+  cancel:['Ta anulosh vizitën?','Orari do të lirohet për pacientët e tjerë. Për një vizitë tjetër duhet të rezervosh përsëri.','Anulo vizitën'],
+  confirm:['Ta konfirmosh vizitën?','Pacienti do ta shohë vizitën si të konfirmuar.','Konfirmo vizitën'],
+  reject:['Ta refuzosh kërkesën?','Pacienti do ta shohë refuzimin në historik dhe orari do të lirohet.','Refuzo kërkesën'],
+  close:['Ta mbyllësh orarin?','Pacientët nuk do të mund ta rezervojnë këtë orë derisa ta hapësh përsëri.','Mbyll orarin'],
+  open:['Ta hapësh orarin?','Pacientët do të mund të rezervojnë këtë orë.','Hap orarin']
+ }[key]
+ const danger=['cancel','reject','close'].includes(key)
+ dialog.dataset.danger=String(danger)
+ $('mark').setAttribute('d',danger?'M10 14l4 4m0-4-4 4':'M9 16l2 2 4-4')
+ $('question').textContent=title
+ $('explanation').textContent=description
+ $('approve').textContent=action
+ $('details').replaceChildren()
+ function detail(label,value){
+  const line=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd')
+  dt.textContent=label;dd.textContent=value;line.append(dt,dd);$('details').append(line)
+ }
+ if(s.patient)detail('Pacienti',s.patient)
+ const previous=op==='move'?slots.find(item=>item.id===from):null
+ const newDoctor=previous && previous.doctor!==s.doctor
+ if(newDoctor)detail('Mjeku aktual',previous.doctor)
+ if(previous)detail('Orari aktual',displayTime(previous.start))
+ detail(newDoctor?'Mjeku i ri':'Mjeku',s.doctor)
+ detail(previous?'Orari i ri':'Data dhe ora',displayTime(s.start))
+ dialog.returnValue=''
+ dialog.onclose=async()=>{
+  if(dialog.returnValue!=='yes'||submitting)return
+  submitting=true
+  try{await change(op,s.id,s.revision)}finally{submitting=false}
+ }
+ dialog.showModal()
 }
 async function change(op,id,revision=0){
  try{await api(op,{id,from,revision});from=0;$('msg').textContent=({confirm:'Vizita u konfirmua.',reject:'Kërkesa u refuzua.',book:'Orari u rezervua. Prit konfirmimin e mjekut.',move:'Termini u ndryshua.',cancel:'Termini u anulua.',toggle:'Orari u përditësua.'})[op]}
