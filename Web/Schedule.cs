@@ -111,13 +111,30 @@ partial class Schedule(string file)
         using var db=Open();
         using var cmd=Query(db,@"SELECT s.doctor,s.start,e.action,datetime(e.at,'localtime'),e.patient
             FROM events e JOIN slots s ON s.id=e.slot
-            WHERE e.patient=@p0 OR @p1 OR (s.doctor=@p2 AND e.patient IS NOT NULL)
+            WHERE e.patient=@p0 OR @p1 OR s.doctor=@p2
             ORDER BY e.id DESC LIMIT 50",user,user=="klinika",DoctorName(user)??"");
         using var r=cmd.ExecuteReader();
         var rows=new List<object>();
         while(r.Read()) rows.Add(new {doctor=r.GetString(0),start=r.GetString(1),action=r.GetString(2),
             at=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4)});
         return rows;
+    }
+    public bool SetAvailability(long slot,string actor,bool open){
+        using var db=Open();
+        using var tx=db.BeginTransaction();
+        using var update=Query(db,@"UPDATE slots SET blocked=@p0
+            WHERE id=@p1 AND blocked<>@p0 AND patient IS NULL
+            AND start>datetime('now','localtime')
+            AND doctor IN (SELECT display FROM doctors
+                WHERE accepting=1 AND (username=@p2 OR @p2='klinika'))",!open,slot,actor);
+        update.Transaction=tx;
+        if(update.ExecuteNonQuery()!=1)return false;
+        using var log=Query(db,"INSERT INTO events(slot,action,actor) VALUES(@p0,@p1,@p2)",
+            slot,open?"open":"close",actor);
+        log.Transaction=tx;
+        log.ExecuteNonQuery();
+        tx.Commit();
+        return true;
     }
     public bool AddSlot(string doctor,string start,string actor){
         using var db=Open();

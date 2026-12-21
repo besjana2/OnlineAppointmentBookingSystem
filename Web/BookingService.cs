@@ -9,13 +9,15 @@ sealed class BookingService(Schedule repository)
 
     public bool Allowed(string user,string op) =>
         Role(user) switch {
-            "staff" => op=="toggle",
-            "doctor" => op is "confirm" or "reject",
+            "staff" => op is "toggle" or "open" or "close",
+            "doctor" => op is "confirm" or "reject" or "open" or "close",
             _ => op is "book" or "move" or "cancel"
         };
 
     public bool Apply(string user,string op,Input input) =>
-        Allowed(user,op) && (repository.DoctorName(user) is string doctor
+        Allowed(user,op) && (op is "open" or "close"
+            ? repository.SetAvailability(input.Id,user,op=="open")
+            : repository.DoctorName(user) is string doctor
             ? repository.Review(input.Id,input.Revision,user,doctor,op)
             : repository.Change(op,input.Id,input.From,user));
 }
