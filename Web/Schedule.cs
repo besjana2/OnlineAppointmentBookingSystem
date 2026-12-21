@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-class Schedule(string file)
+partial class Schedule(string file)
 {
     SqliteConnection Open(){
         var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=file,DefaultTimeout=5}.ToString());
@@ -41,13 +41,18 @@ class Schedule(string file)
             INSERT INTO events(slot,patient,action,actor)
             SELECT id,patient,'import','system' FROM slots s WHERE patient IS NOT NULL
             AND NOT EXISTS(SELECT 1 FROM events e WHERE e.slot=s.id);");
-        for(int i=1;i<=14;i++){
-            var day=DateTime.Today.AddDays(i);
-            if(day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)continue;
-            foreach(var doctor in BookingService.Doctors.Values)
-                foreach(int hour in new[]{9,10,11,13,14,15})
-                    Execute("INSERT OR IGNORE INTO slots(doctor,start) VALUES(@p0,@p1)",doctor,day.AddHours(hour).ToString("yyyy-MM-dd HH:mm"));
+        Execute(@"CREATE TABLE IF NOT EXISTS doctors(
+            username TEXT PRIMARY KEY, display TEXT UNIQUE COLLATE NOCASE NOT NULL,
+            specialty TEXT NOT NULL, accepting INTEGER NOT NULL DEFAULT 1 CHECK(accepting IN (0,1)))");
+        foreach(var pair in BookingService.DemoDoctors)
+            Execute("INSERT OR IGNORE INTO doctors(username,display,specialty) VALUES(@p0,@p1,'Mjekësi e përgjithshme')",pair.Key,pair.Value);
+        var names=new List<string>();
+        using(var cmd=Query(db,"SELECT display FROM doctors")){
+            cmd.Transaction=tx;
+            using var reader=cmd.ExecuteReader();
+            while(reader.Read())names.Add(reader.GetString(0));
         }
+        foreach(var name in names)GenerateSlots(db,tx,name);
         tx.Commit();
     }
     public void EnsureDoctor(string name,string hash){
@@ -104,7 +109,7 @@ class Schedule(string file)
         using var cmd=Query(db,@"SELECT s.doctor,s.start,e.action,datetime(e.at,'localtime'),e.patient
             FROM events e JOIN slots s ON s.id=e.slot
             WHERE e.patient=@p0 OR @p1 OR (s.doctor=@p2 AND e.patient IS NOT NULL)
-            ORDER BY e.id DESC LIMIT 50",user,user=="klinika",BookingService.Doctors.GetValueOrDefault(user)??"");
+            ORDER BY e.id DESC LIMIT 50",user,user=="klinika",DoctorName(user)??"");
         using var r=cmd.ExecuteReader();
         var rows=new List<object>();
         while(r.Read()) rows.Add(new {doctor=r.GetString(0),start=r.GetString(1),action=r.GetString(2),
