@@ -24,7 +24,33 @@ flowchart LR
  end
 ```
 
-Web/wwwroot/index.html paraqet oraret. Web/Program.cs verifikon sesionin. BookingService kontrollon lejet dhe drejton veprimet te Schedule. Web/Schedule.cs zbaton rregullat e rezervimeve përmes SQL. Identiteti zotëron llogaritë dhe sesionet. Orari zotëron gjendjen e vizitave. Pacienti identifikohet nga sesioni, jo nga emri i dërguar gjatë rezervimit.
+## Clean Architecture dhe varësitë e kodit
+
+Aplikacioni publikohet si një monolit ASP.NET Core. Katër projektet e prodhimit ndajnë përgjegjësitë brenda të njëjtit proces. Shigjetat në diagram tregojnë referencat mes projekteve gjatë përpilimit.
+
+```mermaid
+flowchart LR
+ Web --> Application
+ Web --> Infrastructure
+ Infrastructure --> Application
+ Application --> Domain
+```
+
+| Projekti | Përgjegjësia | Shembuj |
+|---|---|---|
+| Domain | Rregullat që nuk varen nga transporti ose ruajtja | Actor.Can, Role, ClinicCalendar |
+| Application | Veprimet e përdoruesve dhe kontratat që kërkojnë këto veprime | AccountService, BookingService, ScheduleService, DoctorService, Contracts.cs |
+| Infrastructure | SQL, transaksionet, leximet dhe inicializimi i databazës | SqliteClinic.cs, Doctors.cs |
+| Web | Ndërfaqja, sesionet, fjalëkalimet, përkthimi i rezultateve në HTTP dhe konfigurimi i varësive | Program.cs, ClinicEndpoints.cs, SessionStore.cs, PasswordService.cs, wwwroot |
+
+Web/Program.cs lidh ndërfaqet IUserRepository, IDoctorRepository, IScheduleRepository dhe IAppointmentRepository me të njëjtin objekt SqliteClinic. Ky objekt hap lidhje sipas veprimit. Një ndryshim termini përdor një lidhje dhe një transaksion për lirimin, rezervimin dhe historikun. IPasswordService lidhet me PasswordService në Web, ku përdoret ASP.NET Core Identity.
+
+### Si përpunohet një rezervim
+
+1. Shfletuesi dërgon POST /api/book me ID-në e orarit. SessionStore e identifikon pacientin nga cookie.
+2. ClinicEndpoints ia kalon kërkesën BookingService. Actor.Can verifikon nëse roli e lejon rezervimin.
+3. BookingService thërret IAppointmentRepository.Change. SqliteClinic kontrollon disponueshmërinë në çastin e shkrimit dhe regjistron ngjarjen në të njëjtin transaksion.
+4. Në rast konflikti, shërbimi sinjalizon Failure.Conflict dhe Web kthen HTTP 409. Ndërfaqja rifreskon orarin.
 
 ## Modeli dhe kontrata
 users(name PK, hash) lidhet 1 me shumë me slots(id PK, doctor, start, patient FK, blocked). Një rresht është i lirë, i mbyllur ose i rezervuar. Çifti (doctor,start) është unik. Indeksi one_visit ndalon dy vizita të një pacienti në të njëjtën orë. Anulimi liron rreshtin dhe shton një ngjarje në events.
@@ -45,7 +71,7 @@ Koha përfshin kërkesën HTTP dhe leximin e JSON. Matja përdor vlerën e 48-t�
 Një klinikë ka një proces rezervimi. Një aplikacion i vetëm lejon nisjen me një komandë dhe transaksionin lokal të ndryshimit. Mikroshërbimet do të kërkonin koordinim për të njëjtën garanci integriteti. Shtresat publikohen bashkë. Rishiko ndarjen nëse ngarkesa e leximeve kalon objektivin p95.
 
 ### ADR 02 • SQLite dhe Repository
-Schedule shërben si Repository dhe përqendron SQL në një vend. Alternativa me SQL brenda secilit endpoint do të përsëriste kushtet e pronësisë. SQLite e bën demonstrimin të riprodhueshëm pa server të veçantë. Shkrimet serializohen. Nëse rriten pritjet e shkrimit, krahaso me PostgreSQL me të njëjtin test konkurrence.
+SqliteClinic zbaton katër kontrata Repository dhe përqendron SQL në një vend. Alternativa me SQL brenda secilit endpoint do të përsëriste kushtet e pronësisë. SQLite e bën demonstrimin të riprodhueshëm pa server të veçantë. Shkrimet serializohen. Nëse rriten pritjet e shkrimit, krahaso me PostgreSQL me të njëjtin test konkurrence.
 
 ### ADR 03 • Rezervim me përditësim të kushtëzuar
 Leximi i lirë mund të jetë i vjetruar para konfirmimit. UPDATE pranon vetëm një rresht të lirë dhe të hapur. Kontrolli vetëm në shfletues do të lejonte konflikt. Kërkesat që humbin marrin 409 dhe duhet të zgjedhin orë tjetër. Testi me 20 kërkesa verifikon rregullin.
@@ -80,7 +106,7 @@ POST /api/confirm dhe /api/reject marrin id dhe revision nga lista e mjekut. Ide
 POST /api/history filtron në server sipas pacientit ose mjekut. Stafi sheh historikun e klinikës. GET /health kontrollon leximin e orarit. Prova e zgjeruar kaloi 21 kontrolle duke përfshirë izolimin e mjekëve, kërkesat e vjetruara dhe privatësinë e historikut. Historiku nuk ka politikë automatike fshirjeje.
 
 ### ADR 08. Regjistri i mjekëve dhe disponueshmëria
-Web/Doctors.cs ruan llogaritë e reja në users, profilet në doctors dhe oraret në slots, brenda një transaksioni SQLite. Emri i përdoruesit mban parashtesën @, të ndaluar në regjistrimin publik. Vetëm klinika ka qasje te POST /api/doctors, /api/createDoctor dhe /api/updateDoctor. Fjalëkalimi ruhet si hash.
+Infrastructure/Doctors.cs ruan llogaritë e reja në users, profilet në doctors dhe oraret në slots, brenda një transaksioni SQLite. Emri i përdoruesit mban parashtesën @, të ndaluar në regjistrimin publik. Vetëm klinika ka qasje te POST /api/doctors, /api/createDoctor dhe /api/updateDoctor. Fjalëkalimi ruhet si hash.
 
 Në vend të një liste fikse në kod, databaza mban specializimin dhe lejen për rezervime të reja. Pezullimi kontrollohet edhe në komandën SQL të rezervimit, prandaj vlen edhe për një faqe të vjetruar. Nuk ndryshon vizitat ekzistuese ose bllokimet individuale. Lidhja e orareve përmes emrit unik ruan përputhshmërinë me të dhënat e mëparshme, por pengon riemërtimin. Një version i ardhshëm mund të përdorë ID numerike për mjekët.
 
@@ -89,4 +115,10 @@ Pas zgjerimit, programi i testeve përmban 31 kontrolle, përfshirë krijimin e 
 ### ADR 09. Kontrolli i orareve individuale
 Vetëm administratori krijon një orar me POST /api/addSlot duke dërguar doctor dhe start në formatin yyyy-MM-dd HH:mm. Sistemi verifikon datën lokale, disponueshmërinë e mjekut dhe unikësinë e çiftit mjek–orë. Çdo termin përfaqëson një orë fillimi pa kohëzgjatje të përcaktuar.
 
-POST /api/close dhe POST /api/open marrin id. Kushti SQL kontrollon pronësinë përmes emrit të sesionit, gjendjen aktuale dhe mungesën e rezervimit. Komandat e veçanta shmangin rihapjen aksidentale kur dy përdorues kërkojnë mbylljen. Regjistrimi i ngjarjes dhe ndryshimi i orarit kryhen në të njëjtin transaksion. Testet e zgjeruara përmbajnë 41 kontrolle.
+POST /api/close dhe POST /api/open marrin id. Kushti SQL kontrollon pronësinë përmes emrit të sesionit, gjendjen aktuale dhe mungesën e rezervimit. Komandat e veçanta shmangin rihapjen aksidentale kur dy përdorues kërkojnë mbylljen. Regjistrimi i ngjarjes dhe ndryshimi i orarit kryhen në të njëjtin transaksion. Për këto rrjedha ka 41 kontrolle integrimi.
+
+### ADR 10. Clean Architecture me kontrata të veçanta
+
+Në versionin e parë, shërbimet përdornin drejtpërdrejt klasën Schedule. Një test i rregullave të autorizimit kërkonte nisjen e serverit dhe SQLite. Ndarja e re vendos kontratat në Application dhe zbatimin në Infrastructure. Kjo lejon testimin e rezervimeve me një zëvendësues në memorie. Një repository i përgjithshëm me metoda CRUD do ta shpërndante përgjegjësinë e transaksionit mes disa thirrjeve. Kontratat aktuale ruajnë veprime të plota si ndryshimi i terminit dhe shqyrtimi i vizitës.
+
+Kostoja është mirëmbajtja e projekteve, kontratave dhe modeleve të përgjigjeve. Kontrolli i fundit i konkurrencës dhe pronësisë mbetet në SQL, sepse gjendja mund të ndryshojë mes leximit dhe shkrimit. Tests/CoreChecks.cs kontrollon referencat e projekteve dhe rregullat pa databazë. Tests/Program.cs provon sjelljen e plotë me HTTP dhe SQLite. Gjithsej ka 10 kontrolle të izoluara dhe 41 kontrolle integrimi.

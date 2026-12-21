@@ -1,6 +1,10 @@
 # Termini • Online Appointment Booking System
 Besjana Kurtaj · UBT · Stilet e Arkitekturës dhe Mostrat e Dizajnit · Dr. Sc. Ramadan Dervishi
 
+## Clean Architecture
+
+Hap `Termini.sln` për të parë katër projektet e aplikacionit dhe projektin Tests. Nis vetëm Web. Domain mban rregullat e roleve dhe kalendarit, Application koordinon veprimet përmes kontratave Repository, Infrastructure punon me SQLite dhe Web shërben faqen e API-në. [Diagrami dhe ADR 10](Arkitektura.md) shpjegojnë varësitë dhe kompromiset.
+
 ## Nisja
 Në dosjen ku ndodhet Termini.sln, me .NET SDK 9 dhe internet për rikthimin fillestar të paketave, ekzekuto:
 
@@ -50,6 +54,8 @@ dotnet build
 dotnet run --project Tests --no-build
 ```
 
+Komanda e mësipërme ekzekuton 51 kontrolle. Për të ekzekutuar vetëm 10 kontrollet e arkitekturës dhe logjikës pa server ose SQLite, përdor `dotnet run --project Tests --no-build -- --core`. Për testet e plota përdor të njëjtin konfigurim për build dhe run.
+
 Kontrollo gatishmërinë e databazës me GET /health. Përgjigjja 200 tregon se tabela slots mund të lexohet.
 
 Tests është program verifikimi me klientë HTTP, server në port të lirë dhe bazë të përkohshme. Gabimi ndal ekzekutimin. Baza e aplikacionit Web/termini.db krijohet automatikisht. Në çdo nisje shtohen oraret e mungura për 14 ditët e ardhshme, nga e hëna deri të premten. Rinis aplikacionin për të zgjatur kalendarin. Sesionet humbin pas rinisjes, rezervimet ruhen.
@@ -59,4 +65,4 @@ Tests është program verifikimi me klientë HTTP, server në port të lirë dhe
 2. Rezervo orën 09:00 në të parën. Pa rifreskuar të dytën, kërko po atë orë. Shfaqet konflikti dhe lista përditësohet.
 3. Në dritaren e parë kliko Ndrysho dhe zgjidh orën 10:00. Dërgo kërkesën, kontrollo vendimin e mjekut dhe më pas anulo. Me llogarinë e stafit mbyll një orar të lirë dhe hape përsëri.
 
-Shih [Arkitektura.md](Arkitektura.md) për diagramet, vendimet dhe rezultatet. Për dorëzim ngarko projektin dhe slajdet në Moodle, kryej vlerësimin e kolegëve dhe publiko versionin v1.0 në depon e kursit.
+Shih [Arkitektura.md](Arkitektura.md) për diagramet, vendimet dhe rezultatet. Për dorëzim ngarko projektin dhe slajdet në Moodle, kryej vlerësimin e kolegëve dhe verifiko që versioni i dorëzuar përfshin ndryshimet e fundit. Etiketa ekzistuese v1.0 i përket versionit fillestar.
