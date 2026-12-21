@@ -70,6 +70,29 @@ var history=await History(a);
 Check(history.All(e=>e.GetProperty("patient").GetString()=="pacienti") &&
       history[0].GetProperty("action").GetString()=="confirm" &&
       (await History(b)).Any(e=>e.GetProperty("action").GetString()=="reject"),"private event history");
+using var elira=Client();
+var profile=new {name="@elira",display="Elira Krasniqi",specialty="Kardiologji",pass="Test!2026"};
+Check(await Post(a,"createDoctor",profile)==403 && await Post(arta,"doctors",new {})==403,"admin only directory");
+Check(await Post(admin,"createDoctor",new {name="@bad",display="Test",specialty="Test",pass="12345678"})==400,"invalid profile");
+Check(await Post(admin,"createDoctor",profile)==200 && await Post(admin,"createDoctor",profile)==409,"unique physician");
+Check(await Post(admin,"createDoctor",new {name="@duplicate",profile.display,profile.specialty,profile.pass})==409 &&
+      await Post(elira,"login",new {name="@duplicate",profile.pass})!=200,"duplicate profile rollback");
+Check(await Post(elira,"login",profile)==200,"new physician login");
+var schedule=await Slots(elira);
+Check(schedule.Length==60 && schedule.All(s=>s.GetProperty("doctor").GetString()=="Dr. Elira Krasniqi" &&
+      s.GetProperty("specialty").GetString()==profile.specialty),"automatic calendar and scope");
+var slot=schedule[20].GetProperty("id").GetInt32();
+var next=schedule[21].GetProperty("id").GetInt32();
+Check(await Post(a,"book",new {id=slot})==200,"patient books new doctor");
+var pause=new {profile.name,specialty="Pediatri",accepting=false};
+Check(await Post(elira,"updateDoctor",pause)==403 && await Post(admin,"updateDoctor",pause)==200 &&
+      await Post(b,"book",new {id=next})==409,"pause rejects stale requests");
+var existing=(await Slots(elira))[20];
+Check(existing.GetProperty("patient").GetString()=="pacienti" &&
+      existing.GetProperty("specialty").GetString()=="Pediatri" &&
+      await Post(elira,"confirm",new {id=slot,revision=existing.GetProperty("revision").GetInt64()})==200,"existing visit preserved");
+Check(await Post(admin,"updateDoctor",new {profile.name,profile.specialty,accepting=true})==200 &&
+      await Post(b,"book",new {id=next})==200,"resume bookings");
 var times=new List<double>();
 for(int i=0;i<50;i++){var sw=Stopwatch.StartNew();await Slots(a);times.Add(sw.Elapsed.TotalMilliseconds);}
 Console.WriteLine($"p95 {times.Order().ElementAt(47):F2} ms");
