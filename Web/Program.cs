@@ -64,6 +64,16 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
             }
             return Results.Ok();
         }
+        if(op=="addSlot"){
+            if(user!=staff)return Error(403,"Vetëm administratori mund të shtojë orare.");
+            if(!DateTime.TryParseExact(input.Start,"yyyy-MM-dd HH:mm",
+                System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var start)
+                || start<=DateTime.Now || TimeZoneInfo.Local.IsInvalidTime(start))
+                return Error(400,"Zgjidh një datë dhe orë të vlefshme në të ardhmen.");
+            if(!store.AddSlot(input.Doctor??"",input.Start!,user))
+                return Error(409,"Orari ekziston ose mjeku nuk pranon rezervime të reja.");
+            return Results.Ok();
+        }
         if(op=="history") return Results.Ok(store.History(user));
         if(op=="list") return Results.Ok(new {user,role=BookingService.Role(user),slots=store.List(user,user==staff,store.DoctorName(user))});
         if(!bookings.Allowed(user,op)) return Error(403,"Nuk ke leje.");
@@ -74,4 +84,4 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
     catch(SqliteException e){app.Logger.LogError(e,"Gabim në SQLite");return Error(503,"Databaza nuk përgjigjet. Rifresko orarin.");}
 });
 app.Run();
-record Input(string? Name,string? Pass,long Id=0,long From=0,long Revision=0,string? Display=null,string? Specialty=null,bool? Accepting=null);
+record Input(string? Name,string? Pass,long Id=0,long From=0,long Revision=0,string? Display=null,string? Specialty=null,bool? Accepting=null,string? Doctor=null,string? Start=null);

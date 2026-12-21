@@ -119,6 +119,22 @@ partial class Schedule(string file)
             at=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4)});
         return rows;
     }
+    public bool AddSlot(string doctor,string start,string actor){
+        using var db=Open();
+        using var tx=db.BeginTransaction();
+        using var add=Query(db,@"INSERT INTO slots(doctor,start)
+            SELECT display,@p1 FROM doctors WHERE display=@p0 AND accepting=1
+            AND @p1>datetime('now','localtime')
+            ON CONFLICT(doctor,start) DO NOTHING",doctor,start);
+        add.Transaction=tx;
+        if(add.ExecuteNonQuery()!=1)return false;
+        using var log=Query(db,@"INSERT INTO events(slot,action,actor)
+            VALUES(last_insert_rowid(),'addSlot',@p0)",actor);
+        log.Transaction=tx;
+        log.ExecuteNonQuery();
+        tx.Commit();
+        return true;
+    }
     public bool Change(string op,long id,long from,string user){
         using var db=Open();
         using var tx=db.BeginTransaction();
