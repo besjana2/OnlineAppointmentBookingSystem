@@ -1,0 +1,9 @@
+bin/
+obj/
+*.db*
+.vs/
+*.user
+*.inspect.ndjson
+.cr/
+~$*
+*.db-*
