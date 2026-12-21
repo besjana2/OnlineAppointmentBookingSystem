@@ -29,15 +29,46 @@
 body:has(#decision[open]){overflow:hidden}
 @media(max-width:380px){#decision .actions{flex-direction:column-reverse}}
 @media(prefers-reduced-motion:no-preference){#decision[open]{animation:enter .16s ease-out}@keyframes enter{from{opacity:0;transform:translateY(8px)}}}
+#profile{width:min(460px,calc(100% - 28px));max-height:92dvh;border:0;border-radius:22px;padding:clamp(18px,5vw,28px);color:#14364a;box-shadow:0 22px 75px #06243742}
+#profile::backdrop{background:#0a22317a;backdrop-filter:blur(4px)}
+#profile h2,#directory h2{margin:0}
+#profile label{display:block;font-size:15px;font-weight:600}
+#profile input{margin:5px 0 13px;font-weight:400;width:100%}
+#profile input:disabled{color:#536c76;background:#eef4f4}
+#profile input[type=checkbox]{width:18px;height:18px;display:inline;vertical-align:middle;margin:0 6px 0 0;accent-color:#006e65}
+#profile p,#directory p{font-size:14px;color:#536c76;margin:8px 0 18px}
+#profile #profileError{color:#ae2835}
+#profileClose{border:none;padding:3px 10px;font-size:24px}
+#directory .visit{margin-top:12px;padding-bottom:0}
+#directory .visit span{display:block;color:#526979;font-size:14px;overflow-wrap:anywhere}
+#directory .visit div{min-width:0;flex:1 1 200px;overflow-wrap:anywhere}
+#directory .visit em{font-style:normal;font-size:13px;color:#006e65;background:#e2f6ef;padding:5px 10px;border-radius:20px}
+#directory .visit em.paused{color:#904710;background:#fff0ce}
+select{max-width:100%}
+body:has(#profile[open]){overflow:hidden}
 </style>
 <header><b>✚ &nbsp; Termini</b><button id="out" hidden>Dil</button></header>
 <main><div role="status" id="msg"></div>
-<section id="auth"><small>KLINIKA • PORTALI I PACIENTIT</small><h1>Rezervo vizitën tënde</h1>
+<section id="auth"><small>TERMINI • KLINIKA</small><h1>Hyr në portal</h1>
 <form id="form"><label>Emri i përdoruesit<input id="username" required minlength="3" autocomplete="username"></label><label>Fjalëkalimi<input id="pass" type="password" minlength="8" required autocomplete="current-password"></label>
 <div class="row"><button class="primary" value="login">Kyçu</button><button value="register">Krijo llogari</button></div></form></section>
-<div id="panel" hidden><section id="summary" hidden><h2>Pasqyra e orareve të ardhshme</h2><div id="metrics"></div><div id="pending"></div></section><section id="mine"></section><section><small id="who"></small><h1 id="title"></h1>
+<div id="panel" hidden><section id="summary" hidden><h2>Pasqyra e orareve të ardhshme</h2><div id="metrics"></div><div id="pending"></div></section><section id="directory" hidden>
+<div class="row"><h2>Mjekët e klinikës</h2><button class="primary" id="addDoctor">+ Shto mjek</button></div>
+<div id="doctorRows"></div></section><section id="mine"></section><section><small id="who"></small><h1 id="title"></h1>
 <div class="row"><select id="doctor" aria-label="Mjeku"></select><select id="day" aria-label="Data"></select><button id="refresh">Rifresko</button></div><p id="hint"></p><div id="grid"></div></section><section><h2>Historiku i fundit</h2><div id="history"></div></section></div>
 <footer>Prototip universitar · Përdor vetëm të dhëna fiktive</footer></main>
+<dialog id="profile" aria-labelledby="profileTitle">
+<form id="doctorForm">
+<div class="row"><h2 id="profileTitle">Shto mjek</h2><button type="button" id="profileClose" aria-label="Mbyll">×</button></div>
+<p id="profileHelp"></p>
+<label>Emri dhe mbiemri<input id="fullName" required maxlength="70" placeholder="Elira Krasniqi" autocomplete="off"></label>
+<label>Specializimi<input id="specialty" required maxlength="60" placeholder="Kardiologji"></label>
+<label>Emri i përdoruesit<input id="account" required maxlength="32" placeholder="@elira" autocomplete="off" autocapitalize="none"></label>
+<label id="passwordLabel">Fjalëkalimi fillestar<input id="initial" type="password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="Së paku 8 karaktere"></label>
+<label id="acceptLabel"><input type="checkbox" id="accepting">Pranon rezervime të reja</label>
+<p id="profileError" role="alert"></p>
+<div class="row"><button type="button" id="profileBack">Kthehu</button><button class="primary" id="saveDoctor">Krijo llogarinë</button></div>
+</form></dialog>
 <dialog id="decision" aria-labelledby="question" aria-describedby="explanation">
 <form method="dialog">
 <div class="row">
@@ -63,8 +94,62 @@ function options(id,values){
  el.replaceChildren(...[...new Set(values)].map(v=>new Option(id==='day'?v.split('-').reverse().join('.'):v,v)))
  if(values.includes(old))el.value=old
 }
+function editDoctor(item){
+ const editing=!!item
+ $('profileTitle').textContent=editing?'Profili i mjekut':'Shto mjek'
+ $('profileHelp').textContent=editing?'Pezullimi i rezervimeve të reja i ruan vizitat ekzistuese.':'Orari krijohet automatikisht për ditët e punës gjatë 14 ditëve të ardhshme.'
+ $('doctorForm').reset()
+ $('profileError').textContent=''
+ $('fullName').value=item?.display||''
+ $('account').value=item?.username||''
+ $('specialty').value=item?.specialty||''
+ $('accepting').checked=item?.accepting??true
+ $('account').disabled=$('fullName').disabled=$('initial').disabled=editing
+ $('passwordLabel').style.display=editing?'none':'block'
+ $('acceptLabel').style.display=editing?'block':'none'
+ $('saveDoctor').textContent=editing?'Ruaj ndryshimet':'Krijo llogarinë'
+ $('profile').showModal()
+ $(editing?'specialty':'fullName').focus()
+}
+$('addDoctor').onclick=()=>editDoctor(null)
+$('profileBack').onclick=$('profileClose').onclick=()=>$('profile').close()
+$('profile').onclose=()=>{$('initial').value=''}
+$('doctorForm').onsubmit=async e=>{
+ e.preventDefault()
+ if($('saveDoctor').disabled)return
+ const editing=$('account').disabled
+ const name='@'+$('account').value.trim().replace(/^@/,'').toLowerCase()
+ const data={name,display:$('fullName').value,specialty:$('specialty').value,accepting:$('accepting').checked}
+ if(!editing)data.pass=$('initial').value
+ $('saveDoctor').disabled=true
+ try{
+  await api(editing?'updateDoctor':'createDoctor',data)
+  $('profile').close()
+  $('msg').textContent=editing?'Profili u përditësua.':'Llogaria '+name+' dhe orari u krijuan.'
+  await load().catch(err=>$('msg').textContent=err.message)
+ }catch(err){$('profileError').textContent=err.message}
+ finally{$('saveDoctor').disabled=false}
+}
+async function directory(){
+ $('directory').hidden=!staff
+ $('doctorRows').replaceChildren()
+ if(!staff)return
+ for(const item of await api('doctors')){
+  const row=document.createElement('div'),info=document.createElement('div')
+  row.className='row visit'
+  const title=document.createElement('strong'),meta=document.createElement('span')
+  title.textContent=item.display;meta.textContent=item.specialty+' · '+item.username
+  info.append(title,meta)
+  const badge=document.createElement('em'),btn=document.createElement('button')
+  badge.textContent=item.accepting?'Aktiv':'Pezulluar'
+  if(!item.accepting)badge.className='paused'
+  btn.textContent='Ndrysho';btn.onclick=()=>editDoctor(item)
+  row.append(info,badge,btn);$('doctorRows').append(row)
+ }
+}
 async function load(){
  const data=await api('list');slots=data.slots;role=data.role;staff=role==='staff'
+ await directory()
  if(!slots.some(s=>s.state==='mine'&&s.id===from))from=0
  $('history').replaceChildren()
  const history=await api('history')
@@ -78,7 +163,12 @@ async function load(){
  }
  if(!history.length)$('history').textContent='Nuk ka ende veprime.'
  $('who').textContent='LLOGARIA · '+data.user
- options('doctor',slots.map(s=>s.doctor));options('day',slots.map(s=>s.start.slice(0,10)));show(true);render()
+ options('doctor',slots.map(s=>s.doctor))
+ for(const opt of $('doctor').options){
+  const s=slots.find(s=>s.doctor===opt.value)
+  opt.textContent=s.doctor+' · '+s.specialty+(s.accepting?'':' (pa rezervime të reja)')
+ }
+ options('day',slots.map(s=>s.start.slice(0,10)));show(true);render()
 }
 function render(){
  const doctor=role==='doctor'
@@ -120,7 +210,7 @@ function render(){
  $('hint').textContent=doctor?'Shqyrto kërkesat në krye të faqes.':staff?'Kliko një orar të lirë për ta mbyllur ose një të mbyllur për ta hapur.':from?'Po ndryshon vizitën e datës '+slots.find(s=>s.id===from)?.start:'Zgjidh mjekun, datën dhe orën e vizitës.'
  $('grid').replaceChildren()
  for(const s of slots.filter(s=>s.doctor===$('doctor').value&&s.start.startsWith($('day').value))){
- const b=document.createElement('button');b.disabled=doctor||s.state!=='free'&&!(staff&&s.state==='closed')
+ const b=document.createElement('button');b.disabled=doctor||!s.accepting||s.state!=='free'&&!(staff&&s.state==='closed')
  b.innerHTML='<strong>'+s.start.slice(11)+'</strong>';b.append(s.patient?s.patient+(s.status==='confirmed'?' ✓':' (në pritje)'):({free:'I lirë',closed:'Mbyllur',mine:'I yti',busy:'I zënë'})[s.state])
  b.onclick=()=>ask(staff?'toggle':from?'move':'book',s)
  $('grid').append(b)
