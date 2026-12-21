@@ -93,6 +93,24 @@ Check(existing.GetProperty("patient").GetString()=="pacienti" &&
       await Post(elira,"confirm",new {id=slot,revision=existing.GetProperty("revision").GetInt64()})==200,"existing visit preserved");
 Check(await Post(admin,"updateDoctor",new {profile.name,profile.specialty,accepting=true})==200 &&
       await Post(b,"book",new {id=next})==200,"resume bookings");
+var custom=new {doctor="Dr. Arta Berisha",start=DateTime.Today.AddDays(21).ToString("yyyy-MM-dd")+" 16:30"};
+Check(await Post(a,"addSlot",custom)==403 && await Post(arta,"addSlot",custom)==403,"only staff creates slots");
+Check(await Post(admin,"addSlot",new {custom.doctor,start="2000-01-01 12:00"})==400 &&
+      await Post(admin,"addSlot",new {custom.doctor,start="2030-02-30 13:00"})==400,"invalid dates");
+Check(await Post(admin,"addSlot",new {doctor="Unknown",custom.start})==409,"unknown physician");
+Check(await Post(admin,"addSlot",custom)==200 && await Post(admin,"addSlot",custom)==409,"unique custom slot");
+var customId=(await Slots(arta)).Single(x=>x.GetProperty("start").GetString()==custom.start).GetProperty("id").GetInt32();
+var target=new {id=customId};
+Check(await Post(luan,"close",target)==409 && await Post(a,"close",target)==403,"cross-doctor closure blocked");
+Check(await Post(arta,"close",target)==200 && await Post(arta,"close",target)==409 &&
+      await Post(b,"book",target)==409,"closed stays closed");
+Check(await Post(luan,"open",target)==409 && await Post(arta,"open",target)==200,"only owner can reopen as doctor");
+Check(await Post(b,"book",target)==200 && await Post(arta,"close",target)==409 &&
+      await Post(admin,"close",target)==409,"protect booked slots");
+Check(await Post(b,"cancel",target)==200 && await Post(admin,"close",target)==200 &&
+      await Post(admin,"open",target)==200,"staff availability");
+Check((await History(arta)).Any(e=>e.GetProperty("action").GetString()=="addSlot") &&
+      !(await History(luan)).Any(e=>e.GetProperty("start").GetString()==custom.start),"availability history isolation");
 var times=new List<double>();
 for(int i=0;i<50;i++){var sw=Stopwatch.StartNew();await Slots(a);times.Add(sw.Elapsed.TotalMilliseconds);}
 Console.WriteLine($"p95 {times.Order().ElementAt(47):F2} ms");
