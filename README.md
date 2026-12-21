@@ -36,6 +36,12 @@ Versioni v1.0 dhe materialet Word e PowerPoint i përkasin demonstrimit fillesta
 
 Emri i plotë dhe emri i përdoruesit duhet të jenë unikë. Për dy mjekë me emër të njëjtë, shto edhe emrin e mesëm. Emrat mbeten të pandryshueshëm sepse oraret lidhen me emrin e mjekut.
 
+## Shtimi dhe kontrolli i orareve
+
+- Si administrator, te **Menaxho orarin** kliko **+ Shto orar**. Zgjidh një mjek aktiv, datën dhe orën sipas kohës lokale të klinikës. Mund të shtosh një orar edhe në fundjavë ose përtej 14 ditëve. Orari i ri hapet menjëherë për rezervime.
+- Si mjek, te **Orari im** kliko një orë të lirë dhe konfirmo mbylljen. Kliko orën e mbyllur për ta rihapur. Mjeku sheh vetëm oraret e veta. Kur klinika pezullon rezervimet për një mjek, ai nuk mund t'i rihapë oraret deri në riaktivizim.
+- Një vizitë e rezervuar nuk mund të mbyllet. Për të parë ndryshimet nga një llogari tjetër, përdor **Rifresko**. Datat shfaqen sipas mjekut të zgjedhur.
+
 ## Testet
 Nga rrënja e projektit:
 

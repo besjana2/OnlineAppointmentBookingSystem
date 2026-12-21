@@ -85,3 +85,8 @@ Web/Doctors.cs ruan llogaritë e reja në users, profilet në doctors dhe oraret
 Në vend të një liste fikse në kod, databaza mban specializimin dhe lejen për rezervime të reja. Pezullimi kontrollohet edhe në komandën SQL të rezervimit, prandaj vlen edhe për një faqe të vjetruar. Nuk ndryshon vizitat ekzistuese ose bllokimet individuale. Lidhja e orareve përmes emrit unik ruan përputhshmërinë me të dhënat e mëparshme, por pengon riemërtimin. Një version i ardhshëm mund të përdorë ID numerike për mjekët.
 
 Pas zgjerimit, programi i testeve përmban 31 kontrolle, përfshirë krijimin e një mjeku, izolimin e roleve, konfliktet gjatë regjistrimit dhe pezullimin e rezervimeve.
+
+### ADR 09. Kontrolli i orareve individuale
+Vetëm administratori krijon një orar me POST /api/addSlot duke dërguar doctor dhe start në formatin yyyy-MM-dd HH:mm. Sistemi verifikon datën lokale, disponueshmërinë e mjekut dhe unikësinë e çiftit mjek–orë. Çdo termin përfaqëson një orë fillimi pa kohëzgjatje të përcaktuar.
+
+POST /api/close dhe POST /api/open marrin id. Kushti SQL kontrollon pronësinë përmes emrit të sesionit, gjendjen aktuale dhe mungesën e rezervimit. Komandat e veçanta shmangin rihapjen aksidentale kur dy përdorues kërkojnë mbylljen. Regjistrimi i ngjarjes dhe ndryshimi i orarit kryhen në të njëjtin transaksion. Testet e zgjeruara përmbajnë 41 kontrolle.
