@@ -9,6 +9,8 @@ var sessions = new ConcurrentDictionary<string,(string name,DateTime expires)>()
 var hash = new PasswordHasher<string>();
 const string staff = "klinika";
 store.Seed(staff,hash.HashPassword(staff,"Demo!2026"));
+foreach(var account in BookingService.Doctors.Keys)
+    store.EnsureDoctor(account,hash.HashPassword(account,Environment.GetEnvironmentVariable("TERM_DOCTOR_PASSWORD") ?? "Demo!2026"));
 builder.Services.AddSingleton(store);
 builder.Services.AddSingleton<BookingService>();
 var app = builder.Build();
@@ -23,7 +25,7 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
     try {
         if(op is "login" or "register"){
             var name=input.Name?.Trim().ToLowerInvariant()??"";
-            if(!System.Text.RegularExpressions.Regex.IsMatch(name,@"^[a-z0-9_.-]{3,32}$") || input.Pass is not {Length:>=8 and <=128})
+            if(!(op=="login" && BookingService.Doctors.ContainsKey(name)) && !System.Text.RegularExpressions.Regex.IsMatch(name,@"^[a-z0-9_.-]{3,32}$") || input.Pass is not {Length:>=8 and <=128})
                 return Error(400,"Emri kërkon 3–32 karaktere (a–z, 0–9, _ . -). Fjalëkalimi kërkon 8–128 karaktere.");
             if(op=="register") store.AddUser(name,hash.HashPassword(name,input.Pass));
             else if(store.Password(name) is not string h || hash.VerifyHashedPassword(name,h,input.Pass)==PasswordVerificationResult.Failed)
@@ -38,7 +40,7 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
         if(op=="logout"){sessions.TryRemove(token,out _);ctx.Response.Cookies.Delete("sid");return Results.Ok();}
         var user=session.name;
         if(op=="history") return Results.Ok(store.History(user));
-        if(op=="list") return Results.Ok(new {user,slots=store.List(user,user==staff)});
+        if(op=="list") return Results.Ok(new {user,role=BookingService.Role(user),slots=store.List(user,user==staff,BookingService.Doctors.GetValueOrDefault(user))});
         if(!bookings.Allowed(user,op)) return Error(403,"Nuk ke leje.");
         if(!bookings.Apply(user,op,input)) return Error(409,"Orari ka ndryshuar. Zgjidh një termin tjetër.");
         app.Logger.LogInformation("Veprimi {Op}, termini {Id}",op,input.Id);
@@ -47,4 +49,4 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
     catch(SqliteException e){app.Logger.LogError(e,"Gabim në SQLite");return Error(503,"Databaza nuk përgjigjet. Rifresko orarin.");}
 });
 app.Run();
-record Input(string? Name,string? Pass,long Id=0,long From=0);
+record Input(string? Name,string? Pass,long Id=0,long From=0,long Revision=0);

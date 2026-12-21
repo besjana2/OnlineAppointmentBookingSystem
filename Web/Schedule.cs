@@ -44,11 +44,16 @@ class Schedule(string file)
         for(int i=1;i<=14;i++){
             var day=DateTime.Today.AddDays(i);
             if(day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)continue;
-            foreach(var doctor in new[]{"Dr. Arta Berisha","Dr. Luan Gashi"})
+            foreach(var doctor in BookingService.Doctors.Values)
                 foreach(int hour in new[]{9,10,11,13,14,15})
                     Execute("INSERT OR IGNORE INTO slots(doctor,start) VALUES(@p0,@p1)",doctor,day.AddHours(hour).ToString("yyyy-MM-dd HH:mm"));
         }
         tx.Commit();
+    }
+    public void EnsureDoctor(string name,string hash){
+        using var db=Open();
+        using var cmd=Query(db,"INSERT OR IGNORE INTO users VALUES(@p0,@p1)",name,hash);
+        cmd.ExecuteNonQuery();
     }
     public void AddUser(string name,string hash){
         using var db=Open();
@@ -60,21 +65,46 @@ class Schedule(string file)
         using var cmd=Query(db,"SELECT hash FROM users WHERE name=@p0",name);
         return cmd.ExecuteScalar() as string;
     }
-    public List<object> List(string user,bool staff){
+    public List<object> List(string user,bool staff,string? doctor){
         using var db=Open();
-        using var cmd=Query(db,@"SELECT id,doctor,start,CASE WHEN blocked THEN 'closed' WHEN patient IS NULL THEN 'free'
-        WHEN patient=@p0 THEN 'mine' ELSE 'busy' END,CASE WHEN @p1 THEN patient END
-        FROM slots WHERE start>datetime('now','localtime') ORDER BY start,doctor",user,staff);
+        using var cmd=Query(db,@"SELECT s.id,doctor,start,CASE WHEN blocked THEN 'closed' WHEN patient IS NULL THEN 'free'
+        WHEN patient=@p0 THEN 'mine' ELSE 'busy' END,CASE WHEN @p1 THEN patient END,
+        COALESCE((SELECT MAX(e.id) FROM events e WHERE e.slot=s.id),0),
+        CASE WHEN patient IS NULL OR NOT (@p1 OR patient=@p0) THEN NULL
+        WHEN (SELECT action FROM events WHERE slot=s.id ORDER BY id DESC LIMIT 1)='confirm'
+        THEN 'confirmed' ELSE 'pending' END
+        FROM slots s WHERE start>datetime('now','localtime') AND (@p2='' OR doctor=@p2)
+        ORDER BY start,doctor",user,staff || doctor!=null,doctor??"");
         using var r=cmd.ExecuteReader();
         var rows=new List<object>();
-        while(r.Read())rows.Add(new {id=r.GetInt64(0),doctor=r.GetString(1),start=r.GetString(2),state=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4)});
+        while(r.Read())rows.Add(new {id=r.GetInt64(0),doctor=r.GetString(1),start=r.GetString(2),state=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4),
+            revision=doctor==null?0:r.GetInt64(5),status=r.IsDBNull(6)?null:r.GetString(6)});
         return rows;
+    }
+    public bool Review(long id,long revision,string user,string doctor,string op){
+        using var db=Open();
+        using var tx=db.BeginTransaction();
+        using var record=Query(db,@"INSERT INTO events(slot,patient,action,actor)
+            SELECT s.id,s.patient,@p0,@p1 FROM slots s JOIN events e ON e.slot=s.id
+            WHERE s.id=@p2 AND s.doctor=@p3 AND s.start>datetime('now','localtime')
+            AND s.patient=e.patient AND e.action IN ('book','move','import')
+            AND e.id=@p4 AND e.id=(SELECT MAX(id) FROM events WHERE slot=s.id)",op,user,id,doctor,revision);
+        record.Transaction=tx;
+        if(record.ExecuteNonQuery()!=1)return false;
+        if(op=="reject"){
+            using var release=Query(db,"UPDATE slots SET patient=NULL WHERE id=@p0",id);
+            release.Transaction=tx;
+            release.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return true;
     }
     public List<object> History(string user){
         using var db=Open();
         using var cmd=Query(db,@"SELECT s.doctor,s.start,e.action,datetime(e.at,'localtime'),e.patient
             FROM events e JOIN slots s ON s.id=e.slot
-            WHERE e.patient=@p0 OR @p1 ORDER BY e.id DESC LIMIT 50",user,user=="klinika");
+            WHERE e.patient=@p0 OR @p1 OR (s.doctor=@p2 AND e.patient IS NOT NULL)
+            ORDER BY e.id DESC LIMIT 50",user,user=="klinika",BookingService.Doctors.GetValueOrDefault(user)??"");
         using var r=cmd.ExecuteReader();
         var rows=new List<object>();
         while(r.Read()) rows.Add(new {doctor=r.GetString(0),start=r.GetString(1),action=r.GetString(2),
