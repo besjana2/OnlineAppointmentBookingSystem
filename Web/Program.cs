@@ -37,6 +37,7 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
         if(!sessions.TryGetValue(token,out var session)||session.expires<DateTime.UtcNow) return Error(401,"Kyçu përsëri.");
         if(op=="logout"){sessions.TryRemove(token,out _);ctx.Response.Cookies.Delete("sid");return Results.Ok();}
         var user=session.name;
+        if(op=="history") return Results.Ok(store.History(user));
         if(op=="list") return Results.Ok(new {user,slots=store.List(user,user==staff)});
         if(!bookings.Allowed(user,op)) return Error(403,"Nuk ke leje.");
         if(!bookings.Apply(user,op,input)) return Error(409,"Orari ka ndryshuar. Zgjidh një termin tjetër.");

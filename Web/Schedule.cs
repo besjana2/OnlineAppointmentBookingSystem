@@ -33,6 +33,14 @@ class Schedule(string file)
         blocked INTEGER DEFAULT 0, UNIQUE(doctor,start), CHECK(blocked=0 OR patient IS NULL));
         CREATE UNIQUE INDEX IF NOT EXISTS one_visit ON slots(patient,start) WHERE patient IS NOT NULL;");
         Execute("INSERT OR IGNORE INTO users VALUES(@p0,@p1)",staff,password);
+        Execute(@"CREATE TABLE IF NOT EXISTS events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, slot INTEGER NOT NULL REFERENCES slots(id),
+            patient TEXT, action TEXT NOT NULL, actor TEXT NOT NULL, at TEXT DEFAULT CURRENT_TIMESTAMP);
+            CREATE INDEX IF NOT EXISTS by_slot ON events(slot,id);
+            CREATE INDEX IF NOT EXISTS by_patient ON events(patient,id);
+            INSERT INTO events(slot,patient,action,actor)
+            SELECT id,patient,'import','system' FROM slots s WHERE patient IS NOT NULL
+            AND NOT EXISTS(SELECT 1 FROM events e WHERE e.slot=s.id);");
         for(int i=1;i<=14;i++){
             var day=DateTime.Today.AddDays(i);
             if(day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)continue;
@@ -62,6 +70,17 @@ class Schedule(string file)
         while(r.Read())rows.Add(new {id=r.GetInt64(0),doctor=r.GetString(1),start=r.GetString(2),state=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4)});
         return rows;
     }
+    public List<object> History(string user){
+        using var db=Open();
+        using var cmd=Query(db,@"SELECT s.doctor,s.start,e.action,datetime(e.at,'localtime'),e.patient
+            FROM events e JOIN slots s ON s.id=e.slot
+            WHERE e.patient=@p0 OR @p1 ORDER BY e.id DESC LIMIT 50",user,user=="klinika");
+        using var r=cmd.ExecuteReader();
+        var rows=new List<object>();
+        while(r.Read()) rows.Add(new {doctor=r.GetString(0),start=r.GetString(1),action=r.GetString(2),
+            at=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4)});
+        return rows;
+    }
     public bool Change(string op,long id,long from,string user){
         using var db=Open();
         using var tx=db.BeginTransaction();
@@ -79,7 +98,19 @@ class Schedule(string file)
             "toggle"=>Update("blocked=1-blocked WHERE patient IS NULL",id),
             _=>false
         };
-        if(ok)tx.Commit();
+        void Record(long slot,string action){
+            using var log=Query(db,@"INSERT INTO events(slot,patient,action,actor)
+                SELECT id,CASE WHEN @p1='toggle' THEN NULL ELSE @p2 END,
+                CASE WHEN @p1='toggle' THEN CASE WHEN blocked THEN 'close' ELSE 'open' END ELSE @p1 END,@p2
+                FROM slots WHERE id=@p0",slot,action,user);
+            log.Transaction=tx;
+            log.ExecuteNonQuery();
+        }
+        if(ok){
+            if(op=="move")Record(from,"release");
+            Record(id,op);
+            tx.Commit();
+        }
         return ok;
     }
 }
