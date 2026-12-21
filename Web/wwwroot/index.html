@@ -27,7 +27,7 @@
 <div id="panel" hidden><section id="summary" hidden><h2>Pasqyra e orareve të ardhshme</h2><div id="metrics"></div><div id="pending"></div></section><section id="directory" hidden>
 <div class="row"><h2>Mjekët e klinikës</h2><button class="primary" id="addDoctor">+ Shto mjek</button></div>
 <div id="doctorRows"></div></section><section id="mine"></section><section id="schedule"><small id="roleLabel"></small><div class="row"><h1 id="title"></h1><button id="addSlot" class="primary" hidden>+ Shto orar</button></div>
-<div class="filters"><label>Mjeku<select id="doctor" aria-label="Mjeku"></select></label><label>Data<select id="day" aria-label="Data"></select></label><button id="refresh"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>Rifresko</button></div><p id="hint"></p><div id="grid"></div></section><section id="log"><h2>Historiku i fundit</h2><div id="history"></div></section></div>
+<div class="filters"><label>Mjeku<select id="doctor" aria-label="Mjeku" aria-describedby="doctorInfo"></select><span id="doctorInfo"></span></label><label>Data<select id="day" aria-label="Data"></select></label><button id="refresh"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg>Rifresko</button></div><p id="hint"></p><div id="grid"></div></section><section id="log"><h2>Historiku i fundit</h2><div id="history"></div></section></div>
 <footer>Prototip universitar · Përdor vetëm të dhëna fiktive</footer></main>
 <dialog id="slotDialog" aria-labelledby="slotTitle">
 <form id="slotForm">
@@ -188,11 +188,13 @@ async function load(){
  options('doctor',slots.map(s=>s.doctor))
  for(const opt of $('doctor').options){
   const s=slots.find(s=>s.doctor===opt.value)
-  opt.textContent=s.doctor+' · '+s.specialty+(s.accepting?'':' (pa rezervime të reja)')
+  opt.textContent=s.doctor+(s.accepting?'':' (pa rezervime të reja)')
  }
  syncDays();$('addSlot').hidden=!staff;show(true);render()
 }
 function render(){
+ const selected=slots.find(s=>s.doctor===$('doctor').value)
+ $('doctorInfo').textContent=selected?.specialty||''
  const doctor=role==='doctor'
  $('mine').hidden=role!=='patient'
  $('summary').hidden=role==='patient'
@@ -207,7 +209,8 @@ function render(){
    const queue=slots.filter(s=>s.status==='pending')
    $('pending').textContent=queue.length?'Kërkesat për shqyrtim':'Nuk ka kërkesa në pritje.'
    for(const s of queue){
-    const row=document.createElement('div');row.className='row visit';row.textContent=s.start+' · '+s.patient
+    const row=document.createElement('div');row.className='row visit';const request=document.createElement('b')
+    request.textContent=displayTime(s.start)+' · '+s.patient;row.append(request)
     for(const [op,label] of [['confirm','Konfirmo'],['reject','Refuzo']]){
      const btn=document.createElement('button');btn.dataset.action=op;btn.textContent=label
      btn.onclick=()=>ask(op,s)

@@ -68,11 +68,16 @@ footer{text-align:center;font-size:13px;padding:24px 0 32px}
 #schedule>.row{margin:8px 0 25px}
 .filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(170px,1fr) auto;gap:16px;align-items:end}
 .filters select{margin-bottom:0}
+.filters{align-items:start}
+#refresh{margin-top:28px}
+#doctorInfo{display:block;font-size:14px;font-weight:400;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+#pending .visit b{flex:1 1 220px;font-weight:500}
+#pending .visit button{flex:0 1 auto}
 #refresh{min-height:48px}
-#hint{margin:22px 0 14px;font-size:14px}
+#hint{margin:14px 0 14px;font-size:14px}
 #grid{display:grid;gap:12px;grid-template-columns:repeat(6,minmax(0,1fr))}
 #grid button{flex-direction:column;gap:4px;padding:17px 6px;overflow-wrap:anywhere;background:#152335;color:#bbcadb;font-size:13px;border-color:#314256}
-#grid strong{font-size:23px;line-height:1.3;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#grid strong{font-weight:600;font-size:23px;line-height:1.3;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 #grid [data-state=free]{background:#102e31;border-color:#265952;color:var(--accent)}
 #grid [data-state=free]:hover{background:#16443f;border-color:var(--accent)}
 #grid [data-state=closed]{border-style:dashed;background:#101925;color:#9baec2}
@@ -144,6 +149,8 @@ dd{text-align:right;margin:0;font-weight:600;overflow-wrap:anywhere}
   .filters{grid-template-columns:minmax(0,1fr) auto;gap:12px}
   .filters label:first-child{grid-column:1/-1}
   #refresh{padding:9px 12px}
+  #pending .visit b{flex:1 1 100%}
+  #pending .visit button{flex:1}
   .visit b,#directory .visit div{flex-basis:100%}
   #who{max-width:24vw}
   #out{padding:7px 11px;min-height:40px}
@@ -156,5 +163,6 @@ dd{text-align:right;margin:0;font-weight:600;overflow-wrap:anywhere}
   .actions{flex-direction:column-reverse}
   #out svg,#refresh svg{display:none}
   .filters{grid-template-columns:100%}
+  #refresh{margin-top:0}
   #who{max-width:21vw}
 }
