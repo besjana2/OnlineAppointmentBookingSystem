@@ -5,6 +5,25 @@ Besjana Kurtaj · UBT · Stilet e Arkitekturës dhe Mostrat e Dizajnit · Dr. Sc
 
 Hap `Termini.sln` për të parë katër projektet e aplikacionit dhe projektin Tests. Nis vetëm Web. Domain mban rregullat e roleve dhe kalendarit, Application koordinon veprimet përmes kontratave Repository, Infrastructure punon me SQLite dhe Web shërben faqen e API-në. [Diagrami dhe ADR 10](Arkitektura.md) shpjegojnë varësitë dhe kompromiset.
 
+## Komponentët e ndërfaqes
+
+Në `Web/wwwroot`, skedari `index.html` ngarkon `portal.css` dhe modulin `app.js`. Ky i fundit bashkon komponentët, mban gjendjen e përbashkët dhe rifreskon të dhënat pas veprimeve. Nuk kërkohet instalim i paketave JavaScript.
+
+| Skedari te `components/` | Pjesa e portalit |
+|---|---|
+| Header.js | Emri i përdoruesit dhe dalja |
+| Auth.js | Kyçja, regjistrimi dhe shfaqja e fjalëkalimit |
+| Schedule.js | Përzgjedhja e mjekut, data dhe oraret |
+| MyVisits.js | Vizitat personale, ndryshimi dhe anulimi |
+| Decision.js | Dialogu i konfirmimit |
+| Summary.js | Statistikat dhe kërkesat që shqyrton mjeku |
+| History.js | Historiku i veprimeve |
+| DoctorDirectory.js | Lista e mjekëve dhe gjendja e tyre |
+| DoctorForm.js | Krijimi dhe përditësimi i profilit të mjekut |
+| SlotForm.js | Formulari për shtimin e një orari |
+
+Modulet në `shared/` përmbajnë kërkesat HTTP (`api.js`), veprimet që ndryshojnë rezervimet dhe oraret (`appointments.js`) dhe funksionet e përbashkëta të paraqitjes (`dom.js`). Kur shton një komponent, eksporto pamjen statike dhe funksionin e tij nga moduli, pastaj lidhe në `app.js`. Për të dhënat e përdoruesve përdor `textContent`.
+
 ## Nisja
 Në dosjen ku ndodhet Termini.sln, me .NET SDK 9 dhe internet për rikthimin fillestar të paketave, ekzekuto:
 
