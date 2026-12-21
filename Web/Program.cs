@@ -68,7 +68,7 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
             if(user!=staff)return Error(403,"Vetëm administratori mund të shtojë orare.");
             if(!DateTime.TryParseExact(input.Start,"yyyy-MM-dd HH:mm",
                 System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out var start)
-                || start<=DateTime.Now || TimeZoneInfo.Local.IsInvalidTime(start))
+                || !Termini.Domain.ClinicCalendar.CanSchedule(start,DateTime.Now,TimeZoneInfo.Local))
                 return Error(400,"Zgjidh një datë dhe orë të vlefshme në të ardhmen.");
             if(!store.AddSlot(input.Doctor??"",input.Start!,user))
                 return Error(409,"Orari ekziston ose mjeku nuk pranon rezervime të reja.");
