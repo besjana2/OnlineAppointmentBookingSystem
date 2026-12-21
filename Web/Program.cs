@@ -6,7 +6,34 @@ using System.Collections.Concurrent;
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 var store = new Schedule(Environment.GetEnvironmentVariable("TERM_DB") ?? "termini.db");
+var sessions = new ConcurrentDictionary<string,(string name,DateTime expires)>();
 var hash = new PasswordHasher<string>();
 const string staff = "klinika";
 store.Seed(staff,hash.HashPassword(staff,"Demo!2026"));
+app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx) =>
+{
+    IResult Error(int code,string msg) => Results.Json(new {error=msg},statusCode:code);
+    if(ctx.Request.Headers["X-Termini"]!="1") return Error(403,"Kërkesë e palejuar.");
+    var token=ctx.Request.Cookies["sid"]??"";
+    try {
+        if(op is "login" or "register"){
+            var name=input.Name?.Trim().ToLowerInvariant()??"";
+            if(!System.Text.RegularExpressions.Regex.IsMatch(name,@"^[a-z0-9_.-]{3,32}$") || input.Pass is not {Length:>=8 and <=128})
+                return Error(400,"Emri kërkon 3–32 karaktere (a–z, 0–9, _ . -). Fjalëkalimi kërkon 8–128 karaktere.");
+            if(op=="register") store.AddUser(name,hash.HashPassword(name,input.Pass));
+            else if(store.Password(name) is not string h || hash.VerifyHashedPassword(name,h,input.Pass)==PasswordVerificationResult.Failed)
+                return Error(401,"Të dhëna të gabuara.");
+            sessions.TryRemove(token,out _);
+            token=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            sessions[token]=(name,DateTime.UtcNow.AddHours(2));
+            ctx.Response.Cookies.Append("sid",token,new(){HttpOnly=true,SameSite=SameSiteMode.Strict,Path="/"});
+            return Results.Ok(new {name});
+        }
+        if(!sessions.TryGetValue(token,out var session)||session.expires<DateTime.UtcNow) return Error(401,"Kyçu përsëri.");
+        if(op=="logout"){sessions.TryRemove(token,out _);ctx.Response.Cookies.Delete("sid");return Results.Ok();}
+        return Results.NotFound();
+    } catch(SqliteException e) when(e.SqliteErrorCode==19){return Error(409,"Emri është në përdorim.");}
+    catch(SqliteException e){app.Logger.LogError(e,"Gabim në SQLite");return Error(503,"Databaza nuk përgjigjet. Rifresko orarin.");}
+});
 app.Run();
+record Input(string? Name,string? Pass,long Id=0,long From=0);
