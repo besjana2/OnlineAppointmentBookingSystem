@@ -31,7 +31,12 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx) =>
         }
         if(!sessions.TryGetValue(token,out var session)||session.expires<DateTime.UtcNow) return Error(401,"Kyçu përsëri.");
         if(op=="logout"){sessions.TryRemove(token,out _);ctx.Response.Cookies.Delete("sid");return Results.Ok();}
-        return Results.NotFound();
+        var user=session.name;
+        if(op=="list") return Results.Ok(new {user,slots=store.List(user,user==staff)});
+        if((user==staff && op!="toggle") || (user!=staff && op=="toggle")) return Error(403,"Nuk ke leje.");
+        if(!store.Change(op,input.Id,input.From,user)) return Error(409,"Orari ka ndryshuar. Zgjidh një termin tjetër.");
+        app.Logger.LogInformation("Veprimi {Op}, termini {Id}",op,input.Id);
+        return Results.Ok();
     } catch(SqliteException e) when(e.SqliteErrorCode==19){return Error(409,"Emri është në përdorim.");}
     catch(SqliteException e){app.Logger.LogError(e,"Gabim në SQLite");return Error(503,"Databaza nuk përgjigjet. Rifresko orarin.");}
 });
