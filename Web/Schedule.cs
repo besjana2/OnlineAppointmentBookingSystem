@@ -72,18 +72,21 @@ partial class Schedule(string file)
     }
     public List<object> List(string user,bool staff,string? doctor){
         using var db=Open();
-        using var cmd=Query(db,@"SELECT s.id,doctor,start,CASE WHEN blocked THEN 'closed' WHEN patient IS NULL THEN 'free'
+        using var cmd=Query(db,@"SELECT s.id,doctor,start,CASE WHEN blocked OR (patient IS NULL AND
+        (SELECT accepting FROM doctors WHERE display=s.doctor)=0) THEN 'closed' WHEN patient IS NULL THEN 'free'
         WHEN patient=@p0 THEN 'mine' ELSE 'busy' END,CASE WHEN @p1 THEN patient END,
         COALESCE((SELECT MAX(e.id) FROM events e WHERE e.slot=s.id),0),
         CASE WHEN patient IS NULL OR NOT (@p1 OR patient=@p0) THEN NULL
         WHEN (SELECT action FROM events WHERE slot=s.id ORDER BY id DESC LIMIT 1)='confirm'
-        THEN 'confirmed' ELSE 'pending' END
+        THEN 'confirmed' ELSE 'pending' END,
+        (SELECT specialty FROM doctors WHERE display=s.doctor),
+        (SELECT accepting FROM doctors WHERE display=s.doctor)
         FROM slots s WHERE start>datetime('now','localtime') AND (@p2='' OR doctor=@p2)
         ORDER BY start,doctor",user,staff || doctor!=null,doctor??"");
         using var r=cmd.ExecuteReader();
         var rows=new List<object>();
         while(r.Read())rows.Add(new {id=r.GetInt64(0),doctor=r.GetString(1),start=r.GetString(2),state=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4),
-            revision=doctor==null?0:r.GetInt64(5),status=r.IsDBNull(6)?null:r.GetString(6)});
+            specialty=r.GetString(7),accepting=r.GetBoolean(8),revision=doctor==null?0:r.GetInt64(5),status=r.IsDBNull(6)?null:r.GetString(6)});
         return rows;
     }
     public bool Review(long id,long revision,string user,string doctor,string op){
@@ -125,12 +128,12 @@ partial class Schedule(string file)
             return cmd.ExecuteNonQuery()==1;
         }
         const string release="patient=NULL WHERE patient=@p1";
-        const string reserve="patient=@p1 WHERE patient IS NULL AND blocked=0";
+        const string reserve="patient=@p1 WHERE patient IS NULL AND blocked=0 AND doctor IN (SELECT display FROM doctors WHERE accepting=1)";
         bool ok=op switch{
             "book"=>Update(reserve,id),
             "move"=>from!=id && Update(release,from) && Update(reserve,id),
             "cancel"=>Update(release,id),
-            "toggle"=>Update("blocked=1-blocked WHERE patient IS NULL",id),
+            "toggle"=>Update("blocked=1-blocked WHERE patient IS NULL AND doctor IN (SELECT display FROM doctors WHERE accepting=1)",id),
             _=>false
         };
         void Record(long slot,string action){
