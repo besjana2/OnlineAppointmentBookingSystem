@@ -1,6 +1,9 @@
 using Microsoft.Data.Sqlite;
+using Termini.Application;
 
-partial class Schedule
+namespace Termini.Infrastructure;
+
+public sealed partial class SqliteClinic
 {
     static void GenerateSlots(SqliteConnection db, SqliteTransaction tx, string name)
     {
@@ -19,13 +22,13 @@ partial class Schedule
         return cmd.ExecuteScalar() as string;
     }
 
-    public List<object> Directory(){
+    public List<DoctorProfile> Directory(){
         using var db=Open();
         using var cmd=Query(db,"SELECT username,display,specialty,accepting FROM doctors ORDER BY display");
         using var r=cmd.ExecuteReader();
-        var rows=new List<object>();
-        while(r.Read())rows.Add(new {username=r.GetString(0),display=r.GetString(1),
-            specialty=r.GetString(2),accepting=r.GetBoolean(3)});
+        var rows=new List<DoctorProfile>();
+        while(r.Read())rows.Add(new DoctorProfile(r.GetString(0),r.GetString(1),
+            r.GetString(2),r.GetBoolean(3)));
         return rows;
     }
 
@@ -34,11 +37,11 @@ partial class Schedule
         using var tx=db.BeginTransaction();
         using var account=Query(db,"INSERT INTO users(name,hash) VALUES(@p0,@p1)",username,hash);
         account.Transaction=tx;
-        account.ExecuteNonQuery();
+        InsertUnique(account);
         using var profile=Query(db,"INSERT INTO doctors(username,display,specialty) VALUES(@p0,@p1,@p2)",
             username,display,specialty);
         profile.Transaction=tx;
-        profile.ExecuteNonQuery();
+        InsertUnique(profile);
         GenerateSlots(db,tx,display);
         tx.Commit();
     }

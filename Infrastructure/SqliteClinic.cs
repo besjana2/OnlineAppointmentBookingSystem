@@ -1,7 +1,15 @@
 using Microsoft.Data.Sqlite;
+using Termini.Application;
 
-partial class Schedule(string file)
+namespace Termini.Infrastructure;
+
+public sealed partial class SqliteClinic(string file) : IUserRepository, IDoctorRepository, IScheduleRepository, IAppointmentRepository
 {
+    public static readonly Dictionary<string,string> DemoDoctors = new(){
+        ["@arta"]="Dr. Arta Berisha",
+        ["@luan"]="Dr. Luan Gashi"
+    };
+
     SqliteConnection Open(){
         var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=file,DefaultTimeout=5}.ToString());
         db.Open();
@@ -13,6 +21,15 @@ partial class Schedule(string file)
         for(int i=0;i<values.Length;i++) cmd.Parameters.AddWithValue("@p"+i,values[i]);
         return cmd;
     }
+    static void InsertUnique(SqliteCommand cmd)
+    {
+        try { cmd.ExecuteNonQuery(); }
+        catch (SqliteException ex) when (ex.SqliteExtendedErrorCode is 1555 or 2067)
+        {
+            throw new DuplicateRecordException(ex);
+        }
+    }
+
     public bool Ready(){
         try {
             using var db=Open();
@@ -44,7 +61,7 @@ partial class Schedule(string file)
         Execute(@"CREATE TABLE IF NOT EXISTS doctors(
             username TEXT PRIMARY KEY, display TEXT UNIQUE COLLATE NOCASE NOT NULL,
             specialty TEXT NOT NULL, accepting INTEGER NOT NULL DEFAULT 1 CHECK(accepting IN (0,1)))");
-        foreach(var pair in BookingService.DemoDoctors)
+        foreach(var pair in DemoDoctors)
             Execute("INSERT OR IGNORE INTO doctors(username,display,specialty) VALUES(@p0,@p1,'Mjekësi e përgjithshme')",pair.Key,pair.Value);
         var names=new List<string>();
         using(var cmd=Query(db,"SELECT display FROM doctors")){
@@ -63,14 +80,14 @@ partial class Schedule(string file)
     public void AddUser(string name,string hash){
         using var db=Open();
         using var cmd=Query(db,"INSERT INTO users VALUES(@p0,@p1)",name,hash);
-        cmd.ExecuteNonQuery();
+        InsertUnique(cmd);
     }
     public string? Password(string name){
         using var db=Open();
         using var cmd=Query(db,"SELECT hash FROM users WHERE name=@p0",name);
         return cmd.ExecuteScalar() as string;
     }
-    public List<object> List(string user,bool staff,string? doctor){
+    public List<SlotView> List(string user,bool staff,string? doctor){
         using var db=Open();
         using var cmd=Query(db,@"SELECT s.id,doctor,start,CASE WHEN blocked OR (patient IS NULL AND
         (SELECT accepting FROM doctors WHERE display=s.doctor)=0) THEN 'closed' WHEN patient IS NULL THEN 'free'
@@ -84,9 +101,9 @@ partial class Schedule(string file)
         FROM slots s WHERE start>datetime('now','localtime') AND (@p2='' OR doctor=@p2)
         ORDER BY start,doctor",user,staff || doctor!=null,doctor??"");
         using var r=cmd.ExecuteReader();
-        var rows=new List<object>();
-        while(r.Read())rows.Add(new {id=r.GetInt64(0),doctor=r.GetString(1),start=r.GetString(2),state=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4),
-            specialty=r.GetString(7),accepting=r.GetBoolean(8),revision=doctor==null?0:r.GetInt64(5),status=r.IsDBNull(6)?null:r.GetString(6)});
+        var rows=new List<SlotView>();
+        while(r.Read())rows.Add(new SlotView(r.GetInt64(0),r.GetString(1),r.GetString(2),r.GetString(3),r.IsDBNull(4)?null:r.GetString(4),
+            r.GetString(7),r.GetBoolean(8),doctor==null?0:r.GetInt64(5),r.IsDBNull(6)?null:r.GetString(6)));
         return rows;
     }
     public bool Review(long id,long revision,string user,string doctor,string op){
@@ -107,16 +124,16 @@ partial class Schedule(string file)
         tx.Commit();
         return true;
     }
-    public List<object> History(string user){
+    public List<HistoryEntry> History(string user){
         using var db=Open();
         using var cmd=Query(db,@"SELECT s.doctor,s.start,e.action,datetime(e.at,'localtime'),e.patient
             FROM events e JOIN slots s ON s.id=e.slot
             WHERE e.patient=@p0 OR @p1 OR s.doctor=@p2
             ORDER BY e.id DESC LIMIT 50",user,user=="klinika",DoctorName(user)??"");
         using var r=cmd.ExecuteReader();
-        var rows=new List<object>();
-        while(r.Read()) rows.Add(new {doctor=r.GetString(0),start=r.GetString(1),action=r.GetString(2),
-            at=r.GetString(3),patient=r.IsDBNull(4)?null:r.GetString(4)});
+        var rows=new List<HistoryEntry>();
+        while(r.Read()) rows.Add(new HistoryEntry(r.GetString(0),r.GetString(1),r.GetString(2),
+            r.GetString(3),r.IsDBNull(4)?null:r.GetString(4)));
         return rows;
     }
     public bool SetAvailability(long slot,string actor,bool open){

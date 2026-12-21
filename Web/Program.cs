@@ -1,20 +1,26 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.Sqlite;
+using Termini.Application;
+using Termini.Infrastructure;
+using System.Data.Common;
 using System.Security.Cryptography;
 using System.Collections.Concurrent;
 
 var builder = WebApplication.CreateBuilder(args);
-var store = new Schedule(Environment.GetEnvironmentVariable("TERM_DB") ?? "termini.db");
+var store = new SqliteClinic(Environment.GetEnvironmentVariable("TERM_DB") ?? "termini.db");
 var sessions = new ConcurrentDictionary<string,(string name,DateTime expires)>();
 var hash = new PasswordHasher<string>();
 const string staff = "klinika";
 store.Seed(staff,hash.HashPassword(staff,"Demo!2026"));
-foreach(var account in BookingService.DemoDoctors.Keys)
+foreach(var account in SqliteClinic.DemoDoctors.Keys)
     store.EnsureDoctor(account,hash.HashPassword(account,Environment.GetEnvironmentVariable("TERM_DOCTOR_PASSWORD") ?? "Demo!2026"));
 builder.Services.AddSingleton(store);
+builder.Services.AddSingleton<IUserRepository>(store);
+builder.Services.AddSingleton<IDoctorRepository>(store);
+builder.Services.AddSingleton<IAppointmentRepository>(store);
+builder.Services.AddSingleton<IScheduleRepository>(store);
 builder.Services.AddSingleton<BookingService>();
 var app = builder.Build();
-app.MapGet("/health", (Schedule db) => db.Ready() ? Results.Ok(new {status="ok"}) : Results.StatusCode(503));
+app.MapGet("/health", (SqliteClinic db) => db.Ready() ? Results.Ok(new {status="ok"}) : Results.StatusCode(503));
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingService bookings) =>
@@ -59,7 +65,7 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
             if(input.Pass is not {Length:>=8 and <=128} || string.IsNullOrWhiteSpace(input.Pass))
                 return Error(400,"Fjalëkalimi kërkon 8–128 karaktere.");
             try{store.CreateDoctor(username,hash.HashPassword(username,input.Pass),"Dr. "+display,specialty);}
-            catch(SqliteException ex) when(ex.SqliteErrorCode==19){
+            catch(DuplicateRecordException){
                 return Error(409,"Ky emër mjeku ose përdoruesi ekziston tashmë.");
             }
             return Results.Ok();
@@ -80,8 +86,7 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingServic
         if(!bookings.Apply(user,op,input)) return Error(409,"Orari ka ndryshuar. Zgjidh një termin tjetër.");
         app.Logger.LogInformation("Veprimi {Op}, termini {Id}",op,input.Id);
         return Results.Ok();
-    } catch(SqliteException e) when(e.SqliteErrorCode==19){return Error(409,"Emri është në përdorim.");}
-    catch(SqliteException e){app.Logger.LogError(e,"Gabim në SQLite");return Error(503,"Databaza nuk përgjigjet. Rifresko orarin.");}
+    } catch(DuplicateRecordException){return Error(409,"Emri është në përdorim.");}
+    catch(DbException e){app.Logger.LogError(e,"Gabim në SQLite");return Error(503,"Databaza nuk përgjigjet. Rifresko orarin.");}
 });
 app.Run();
-record Input(string? Name,string? Pass,long Id=0,long From=0,long Revision=0,string? Display=null,string? Specialty=null,bool? Accepting=null,string? Doctor=null,string? Start=null);
