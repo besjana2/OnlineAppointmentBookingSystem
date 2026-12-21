@@ -1,0 +1,66 @@
+<!doctype html><html lang="sq"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Termini · Klinika</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6f6;color:#14364a;font:16px/1.5 system-ui}main,header{width:min(960px,92%);margin:auto}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}header{padding:26px 0;font-size:22px;color:#006f69}section{background:white;padding:clamp(18px,4vw,42px);border-radius:22px;margin:18px 0;box-shadow:0 6px 28px #14364a09}h1{font-size:clamp(26px,4vw,40px);line-height:1.15;margin:10px 0 20px}h2{font-size:21px}small{color:#08796e;font-weight:700;letter-spacing:1px}input,button,select{border:1px solid #c7dada;border-radius:10px;font:inherit;padding:11px 16px;background:white;color:inherit}button{cursor:pointer;font-weight:600}button:hover,button.primary{background:#006e65;color:white}button:disabled{background:#eef2f4;color:#637584;cursor:default}input{display:block;width:100%;margin:6px 0 18px}#auth{max-width:490px;margin:6vh auto}#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:22px}#grid button{padding:18px 4px;overflow-wrap:anywhere}#grid strong{display:block;font-size:23px}.visit{padding:16px 0;border-top:1px solid #dae5e6}#msg{background:#fff0ce;padding:12px 18px;border-radius:10px;position:sticky;top:6px}#msg:empty,[hidden]{display:none!important}footer{text-align:center;color:#536c76;font-size:14px;margin:30px}
+</style>
+<header><b>✚ &nbsp; Termini</b><button id="out" hidden>Dil</button></header>
+<main><div role="status" id="msg"></div>
+<section id="auth"><small>KLINIKA • PORTALI I PACIENTIT</small><h1>Rezervo vizitën tënde</h1>
+<form id="form"><label>Emri i përdoruesit<input id="username" required minlength="3" autocomplete="username"></label><label>Fjalëkalimi<input id="pass" type="password" minlength="8" required autocomplete="current-password"></label>
+<div class="row"><button class="primary" value="login">Kyçu</button><button value="register">Krijo llogari</button></div></form></section>
+<div id="panel" hidden><section id="mine"></section><section><small id="who"></small><h1 id="title"></h1>
+<div class="row"><select id="doctor" aria-label="Mjeku"></select><select id="day" aria-label="Data"></select><button id="refresh">Rifresko</button></div><p id="hint"></p><div id="grid"></div></section></div>
+<footer>Prototip universitar · Përdor vetëm të dhëna fiktive</footer></main>
+<script>
+const $=id=>document.getElementById(id)
+let slots=[],staff=false,from=0
+async function api(op,data={}){
+ const r=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Termini':'1'},body:JSON.stringify(data)})
+ const body=await r.json().catch(()=>({}))
+ if(!r.ok){if(r.status===401)show(false);throw Error(body.error||'Kërkesa dështoi.')}
+ return body
+}
+function show(active){$('panel').hidden=$('out').hidden=!active;$('auth').hidden=active}
+function options(id,values){
+ const el=$(id),old=el.value
+ el.replaceChildren(...[...new Set(values)].map(v=>new Option(id==='day'?v.split('-').reverse().join('.'):v,v)))
+ if(values.includes(old))el.value=old
+}
+async function load(){
+ const data=await api('list');slots=data.slots;staff=data.user==='klinika'
+ $('who').textContent='LLOGARIA · '+data.user
+ options('doctor',slots.map(s=>s.doctor));options('day',slots.map(s=>s.start.slice(0,10)));show(true);render()
+}
+function render(){
+ $('mine').hidden=staff
+ $('mine').innerHTML='<h2>Terminet e mia</h2>'
+ const visits=slots.filter(s=>s.state==='mine')
+ if(!visits.length)$('mine').append('Nuk ke termine të rezervuara.')
+ for(const s of visits){
+ const row=document.createElement('div');row.className='row visit'
+ row.innerHTML='<b>'+s.doctor+' · '+s.start+'</b><button>Ndrysho</button><button>Anulo</button>'
+ row.children[1].onclick=()=>{from=from===s.id?0:s.id;render()}
+ if(from===s.id)row.children[1].textContent='Hiq dorë'
+ row.children[2].onclick=()=>{if(confirm('Ta anulosh vizitën më '+s.start+'?'))change('cancel',s.id)}
+ $('mine').append(row)
+ }
+ $('title').textContent=staff?'Menaxho orarin':from?'Zgjidh terminin e ri':'Zgjidh një termin'
+ $('hint').textContent=staff?'Kliko një orar të lirë për ta mbyllur ose një të mbyllur për ta hapur.':from?'Po ndryshon vizitën e datës '+slots.find(s=>s.id===from)?.start:'Zgjidh mjekun, datën dhe orën e vizitës.'
+ $('grid').replaceChildren()
+ for(const s of slots.filter(s=>s.doctor===$('doctor').value&&s.start.startsWith($('day').value))){
+ const b=document.createElement('button');b.disabled=s.state!=='free'&&!(staff&&s.state==='closed')
+ b.innerHTML='<strong>'+s.start.slice(11)+'</strong>';b.append(s.patient||({free:'I lirë',closed:'Mbyllur',mine:'I yti',busy:'I zënë'})[s.state])
+ b.onclick=()=>{if(staff||confirm('Konfirmon vizitën te '+s.doctor+' më '+s.start+'?'))change(staff?'toggle':from?'move':'book',s.id)}
+ $('grid').append(b)
+ }
+}
+async function change(op,id){
+ try{await api(op,{id,from});from=0;$('msg').textContent=({book:'Termini u rezervua.',move:'Termini u ndryshua.',cancel:'Termini u anulua.',toggle:'Orari u përditësua.'})[op]}
+ catch(e){$('msg').textContent=e.message}
+ await load().catch(e=>$('msg').textContent=e.message)
+}
+$('form').onsubmit=async e=>{e.preventDefault();try{await api(e.submitter.value,{name:$('username').value,pass:$('pass').value});$('form').reset();$('msg').textContent='';await load()}catch(e){$('msg').textContent=e.message}}
+$('doctor').onchange=$('day').onchange=render
+$('refresh').onclick=()=>load().catch(e=>$('msg').textContent=e.message)
+$('out').onclick=async()=>{await api('logout');location.reload()}
+load().catch(()=>show(false))
+</script></html>

@@ -10,6 +10,8 @@ var sessions = new ConcurrentDictionary<string,(string name,DateTime expires)>()
 var hash = new PasswordHasher<string>();
 const string staff = "klinika";
 store.Seed(staff,hash.HashPassword(staff,"Demo!2026"));
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx) =>
 {
     IResult Error(int code,string msg) => Results.Json(new {error=msg},statusCode:code);
