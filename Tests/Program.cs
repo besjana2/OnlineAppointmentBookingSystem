@@ -10,6 +10,7 @@ socket.Stop();
 var file=Path.GetFullPath(Guid.NewGuid()+".db");
 var info=new ProcessStartInfo("dotnet","bin/Debug/net9.0/Web.dll --urls "+url){WorkingDirectory="Web",UseShellExecute=false};
 info.Environment["TERM_DB"]=file;
+info.Environment["TERM_DOCTOR_PASSWORD"]="Test!2026";
 using var server=Process.Start(info)!;
 try{
 HttpClient Client(){
@@ -40,6 +41,35 @@ Check(await Post(other,"cancel",new {id})==409 && (await Slots(other))[0].GetPro
 Check(await Post(other,"book",new {id=ids[2]})==200 && await Post(winner,"move",new {from=id,id=ids[2]})==409 && Mine((await Slots(winner))[0]),"rollback");
 Check(await Post(winner,"move",new {from=id,id=ids[4]})==200 && await Post(winner,"cancel",new {id=ids[4]})==200,"move cancel");
 Check(await Post(a,"logout",new {})==200 && await Post(a,"list",new {})==401 && await Post(a,"login",login)==200,"session");
+using var arta=Client();
+using var luan=Client();
+async Task<JsonElement[]> History(HttpClient client){
+    using var response=await client.PostAsJsonAsync("/api/history",new {});
+    response.EnsureSuccessStatusCode();
+    return (await response.Content.ReadFromJsonAsync<JsonElement[]>())!;
+}
+Check((await a.GetAsync("/health")).IsSuccessStatusCode,"health");
+Check(await Post(arta,"register",new {name="@arta",pass="Test!2026"})==400,"reserved identities");
+Check(await Post(arta,"login",new {name="@arta",pass="Test!2026"})==200 &&
+      await Post(luan,"login",new {name="@luan",pass="Test!2026"})==200,"doctor login");
+Check((await Slots(arta)).All(s=>s.GetProperty("doctor").GetString()=="Dr. Arta Berisha") &&
+      (await History(luan)).Length==0,"doctor isolation");
+Check(await Post(arta,"book",new {id})==403 && await Post(a,"confirm",new {id})==403,"operation policy");
+Check(await Post(a,"book",new {id})==200,"pending booking");
+var revision=(await Slots(arta))[0].GetProperty("revision").GetInt64();
+Check(await Post(luan,"confirm",new {id,revision})==409,"cross-doctor refusal");
+Check(await Post(a,"cancel",new {id})==200 && await Post(b,"book",new {id})==200 &&
+      await Post(arta,"confirm",new {id,revision})==409,"stale review");
+revision=(await Slots(arta))[0].GetProperty("revision").GetInt64();
+Check(await Post(arta,"reject",new {id,revision})==200 && await Post(a,"book",new {id})==200,"rejection frees slot");
+revision=(await Slots(arta))[0].GetProperty("revision").GetInt64();
+Check(await Post(arta,"confirm",new {id,revision})==200 &&
+      (await Slots(a))[0].GetProperty("status").GetString()=="confirmed" &&
+      await Post(arta,"reject",new {id,revision})==409,"single decision");
+var history=await History(a);
+Check(history.All(e=>e.GetProperty("patient").GetString()=="pacienti") &&
+      history[0].GetProperty("action").GetString()=="confirm" &&
+      (await History(b)).Any(e=>e.GetProperty("action").GetString()=="reject"),"private event history");
 var times=new List<double>();
 for(int i=0;i<50;i++){var sw=Stopwatch.StartNew();await Slots(a);times.Add(sw.Elapsed.TotalMilliseconds);}
 Console.WriteLine($"p95 {times.Order().ElementAt(47):F2} ms");
