@@ -4,15 +4,18 @@ using System.Security.Cryptography;
 using System.Collections.Concurrent;
 
 var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
 var store = new Schedule(Environment.GetEnvironmentVariable("TERM_DB") ?? "termini.db");
 var sessions = new ConcurrentDictionary<string,(string name,DateTime expires)>();
 var hash = new PasswordHasher<string>();
 const string staff = "klinika";
 store.Seed(staff,hash.HashPassword(staff,"Demo!2026"));
+builder.Services.AddSingleton(store);
+builder.Services.AddSingleton<BookingService>();
+var app = builder.Build();
+app.MapGet("/health", (Schedule db) => db.Ready() ? Results.Ok(new {status="ok"}) : Results.StatusCode(503));
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx) =>
+app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx, BookingService bookings) =>
 {
     IResult Error(int code,string msg) => Results.Json(new {error=msg},statusCode:code);
     if(ctx.Request.Headers["X-Termini"]!="1") return Error(403,"Kërkesë e palejuar.");
@@ -35,8 +38,8 @@ app.MapPost("/api/{op}", (string op, Input input, HttpContext ctx) =>
         if(op=="logout"){sessions.TryRemove(token,out _);ctx.Response.Cookies.Delete("sid");return Results.Ok();}
         var user=session.name;
         if(op=="list") return Results.Ok(new {user,slots=store.List(user,user==staff)});
-        if((user==staff && op!="toggle") || (user!=staff && op=="toggle")) return Error(403,"Nuk ke leje.");
-        if(!store.Change(op,input.Id,input.From,user)) return Error(409,"Orari ka ndryshuar. Zgjidh një termin tjetër.");
+        if(!bookings.Allowed(user,op)) return Error(403,"Nuk ke leje.");
+        if(!bookings.Apply(user,op,input)) return Error(409,"Orari ka ndryshuar. Zgjidh një termin tjetër.");
         app.Logger.LogInformation("Veprimi {Op}, termini {Id}",op,input.Id);
         return Results.Ok();
     } catch(SqliteException e) when(e.SqliteErrorCode==19){return Error(409,"Emri është në përdorim.");}

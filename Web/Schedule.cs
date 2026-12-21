@@ -13,6 +13,13 @@ class Schedule(string file)
         for(int i=0;i<values.Length;i++) cmd.Parameters.AddWithValue("@p"+i,values[i]);
         return cmd;
     }
+    public bool Ready(){
+        try {
+            using var db=Open();
+            using var cmd=Query(db,"SELECT COUNT(*) FROM slots");
+            return cmd.ExecuteScalar() is long;
+        } catch(SqliteException){return false;}
+    }
     public void Seed(string staff,string password){
         using var db=Open();
         using var tx=db.BeginTransaction();
